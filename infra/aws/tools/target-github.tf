@@ -17,7 +17,7 @@ resource "aws_secretsmanager_secret" "github_machine_user_pat" {
 variable "hermes_github_allowed_repositories" {
   description = "AWS-side allowlist of repository names owned by andrewoconnor. Empty denies all access."
   type        = set(string)
-  default     = ["oconnordev"]
+  default     = ["oconnordev", "openmw-nx2"]
 
   validation {
     condition = alltrue([
@@ -30,7 +30,7 @@ variable "hermes_github_allowed_repositories" {
 variable "hermes_github_default_branches" {
   description = "Configured default branch for each allowlisted repository; writes and PR bases are constrained against these values."
   type        = map(string)
-  default     = { oconnordev = "master" }
+  default     = { oconnordev = "master", openmw-nx2 = "master" }
 
   validation {
     condition = alltrue([
