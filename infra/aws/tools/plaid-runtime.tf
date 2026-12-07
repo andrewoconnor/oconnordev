@@ -54,7 +54,7 @@ resource "aws_lambda_function" "plaid" {
   function_name                  = local.plaid_function_name
   role                           = aws_iam_role.plaid.arn
   handler                        = "plaid.handler"
-  runtime                        = "python3.13"
+  runtime                        = "python3.14"
   architectures                  = ["arm64"]
   timeout                        = 14
   memory_size                    = 128

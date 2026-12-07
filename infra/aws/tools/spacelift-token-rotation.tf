@@ -7,7 +7,7 @@ resource "aws_lambda_function" "spacelift_rotation" {
   function_name                  = local.spacelift_rotation_function_name
   role                           = aws_iam_role.spacelift_rotation.arn
   handler                        = "spacelift_session_token.handler"
-  runtime                        = "python3.13"
+  runtime                        = "python3.14"
   architectures                  = ["arm64"]
   timeout                        = 30
   memory_size                    = 128

@@ -159,7 +159,7 @@ run "plaid_native_boundary" {
   }
 
   assert {
-    condition     = aws_lambda_function.plaid.architectures == tolist(["arm64"]) && aws_lambda_function.plaid.runtime == "python3.13" && aws_lambda_function.plaid.handler == "plaid.handler" && aws_lambda_function.plaid.timeout < 15 && length(aws_lambda_function.plaid.vpc_config) == 0
+    condition     = aws_lambda_function.plaid.architectures == tolist(["arm64"]) && aws_lambda_function.plaid.runtime == "python3.14" && aws_lambda_function.plaid.handler == "plaid.handler" && aws_lambda_function.plaid.timeout < 15 && length(aws_lambda_function.plaid.vpc_config) == 0
     error_message = "Plaid must be a bounded ARM Python ZIP Lambda without VPC/NAT."
   }
 
