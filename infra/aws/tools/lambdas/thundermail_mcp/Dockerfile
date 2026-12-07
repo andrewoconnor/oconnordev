@@ -1,7 +1,7 @@
 # Build on the native ARM64 runner, on the same AL2023 ABI as the runtime.
 # No build credentials, Node, HTTP server, Lambda Web Adapter or secret fetch.
 FROM public.ecr.aws/lambda/provided:al2023@sha256:481e3ef0e0771fcb9db8a7e88415b3f1d1852b6da563b5e2cea5e379a9b392d3 AS build
-RUN dnf install -y gcc glibc-devel binutils make tar gzip xz && dnf clean all
+RUN dnf install -y gcc gcc-c++ cmake glibc-devel binutils make tar gzip xz && dnf clean all
 WORKDIR /build
 RUN curl -fSL https://github.com/jdx/mise/releases/download/v2026.10.17/mise-v2026.10.17-linux-arm64-musl -o /usr/local/bin/mise \
     && echo '86d4db8bb1277ce164d75c0ba12179830ab172c318598f878f8286d27978e4f2  /usr/local/bin/mise' | sha256sum -c - \
