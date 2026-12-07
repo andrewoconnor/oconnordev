@@ -105,7 +105,7 @@ resource "aws_lambda_function" "oauth_callback" {
   function_name                  = local.oauth_callback_function_name
   role                           = aws_iam_role.oauth_callback.arn
   handler                        = "oauth_callback.handler"
-  runtime                        = "python3.13"
+  runtime                        = "python3.14"
   architectures                  = ["arm64"]
   timeout                        = 15
   memory_size                    = 128

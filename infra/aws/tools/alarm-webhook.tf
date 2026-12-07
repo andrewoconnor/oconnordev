@@ -67,7 +67,7 @@ resource "aws_lambda_function" "alarm_webhook" {
   function_name                  = local.alarm_webhook_function_name
   role                           = aws_iam_role.alarm_webhook.arn
   handler                        = "alarm_webhook.handler"
-  runtime                        = "python3.13"
+  runtime                        = "python3.14"
   architectures                  = ["arm64"]
   timeout                        = 15
   memory_size                    = 128

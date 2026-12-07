@@ -87,7 +87,7 @@ resource "aws_lambda_function" "schwab" {
   function_name                  = local.schwab_function_name
   role                           = aws_iam_role.schwab.arn
   handler                        = "schwab.handler"
-  runtime                        = "python3.13"
+  runtime                        = "python3.14"
   architectures                  = ["arm64"]
   timeout                        = 25
   memory_size                    = 128
