@@ -4,7 +4,7 @@ data "spacelift_role" "space_admin" {
 }
 
 locals {
-  tofu_version = "1.13.2"
+  tofu_version = "1.13.11"
 
   managed_stacks = {
     general = {
