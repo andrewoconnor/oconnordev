@@ -9,6 +9,10 @@ use std::sync::Arc;
 pub const HOST: &str = "mail.thundermail.com";
 pub const OWNER: &str = "oconnor@thundermail.com";
 pub const PORT: u16 = 993;
+fn tls_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::aws_lc_rs::default_provider()
+}
+
 pub async fn stream(endpoint: Endpoint, port: u16) -> Result<ImapStream> {
     Ok(match endpoint {
         Endpoint::Production => {
@@ -17,13 +21,11 @@ pub async fn stream(endpoint: Endpoint, port: u16) -> Result<ImapStream> {
                 .map_err(|_| "Connection failed")?;
             let mut roots = rustls::RootCertStore::empty();
             roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-            let config = rustls::ClientConfig::builder_with_provider(Arc::new(
-                rustls::crypto::ring::default_provider(),
-            ))
-            .with_safe_default_protocol_versions()
-            .map_err(|_| "TLS configuration failed")?
-            .with_root_certificates(roots)
-            .with_no_client_auth();
+            let config = rustls::ClientConfig::builder_with_provider(Arc::new(tls_provider()))
+                .with_safe_default_protocol_versions()
+                .map_err(|_| "TLS configuration failed")?
+                .with_root_certificates(roots)
+                .with_no_client_auth();
             let connector = tokio_rustls::TlsConnector::from(Arc::new(config));
             let name =
                 rustls_pki_types::ServerName::try_from(HOST).map_err(|_| "TLS name invalid")?;
@@ -63,4 +65,15 @@ pub async fn connect(endpoint: Endpoint, password: String) -> Result<ImapSession
         .login(OWNER, password.as_str())
         .await
         .map_err(|_| "IMAP authentication failed".into())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn tls_prefers_hybrid_post_quantum_key_exchange() {
+        assert_eq!(
+            super::tls_provider().kx_groups[0].name(),
+            rustls::NamedGroup::X25519MLKEM768
+        );
+    }
 }
