@@ -1,4 +1,4 @@
-//! Password/TLS branch adapted from pinned upstream connect_authenticated, lines 124-162/195-210.
+//! Password/TLS branch adapted from pinned upstream connect_authenticated, lines 124–162/195–210.
 //! No account config, home files, environment selectors, OAuth or plaintext production branch.
 use crate::{
     Endpoint, Result,
