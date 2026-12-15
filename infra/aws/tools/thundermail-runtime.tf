@@ -1,6 +1,6 @@
 # Direct native Lambda; no HTTP listener, Function URL, Node or LWA.
 locals {
-  thundermail_image_digest  = "sha256:264329db9bbd64402bd879836e6df7fbc0aa87d447d0e4876c0bbb2dbc8797d9"
+  thundermail_image_digest  = "sha256:12ea7a80fa8edb98fef1efe9142812c9db4e5b2de8f474fe311ad894dbf1fb5e"
   thundermail_function_name = "hermes-thundermail-mcp"
   thundermail_function_arn  = "arn:${data.aws_partition.current.partition}:lambda:us-east-1:${data.aws_caller_identity.current.account_id}:function:${local.thundermail_function_name}"
 }
