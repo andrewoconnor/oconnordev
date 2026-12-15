@@ -31,12 +31,12 @@ Tasks are named `<action>:<area>`, such as `lint:python`. `fmt` and `lint` run
 every `fmt:*` and `lint:*` task; run one directly to check a single area.
 `mise tasks ls` lists them all.
 
-`mise.toml` pins CLI versions including Rust, OpenTofu, TFLint, actionlint,
-ShellCheck, Python, Ruff, Biome, Node.js, uv, and the AWS CLI. CI installs the
-same locked tools through `jdx/mise-action`. Checkov and its isolated Python
-dependencies are pinned in `tools/checkov/uv.lock` and installed by `uv` when
-`mise run scan:iac` runs. Deploy and publish jobs use the runner's preinstalled
-AWS CLI and Python.
+`mise.toml` is the source of CLI versions: OpenTofu, TFLint, actionlint, ShellCheck,
+Python, Ruff, Biome, Node.js, Checkov, and the AWS CLI. CI installs the same
+locked tools through `jdx/mise-action`; it does not separately install Biome or
+Checkov. Deploy and publish jobs are the exception: they use the runner's
+preinstalled AWS CLI and Python. Checkov uses the Aqua standalone release, so its
+bundled Python dependencies are isolated from repository application libraries.
 Keep application/library dependencies in their existing dependency files, not
 in mise. Git, Bash, and standard POSIX utilities are host prerequisites; Hermes
 is the externally managed runtime for the opt-in live adapter smoke test.
@@ -100,7 +100,7 @@ compromised build action left those bytes unchanged.
 
 When adding or updating a CLI, pin its version in `mise.toml`, run `mise lock`
 to refresh `mise.lock`, and commit both files. Existing lock targets cover
-Linux x64 and macOS x64/arm64. Checkov dependencies use platform-specific wheels.
+Linux x64 and macOS x64/arm64; Checkov's macOS arm64 release uses Rosetta.
 Run `mise install --locked` and the affected tasks before opening a PR.
 
 `mise run fmt:site` and `mise run lint:site` check HTML, CSS, and JavaScript

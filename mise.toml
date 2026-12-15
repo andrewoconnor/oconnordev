@@ -8,7 +8,7 @@ python = "3.14.9"
 ruff = "0.17.7"
 biome = "2.6.11"
 node = "26.12.1"
-uv = "0.13.15"
+"aqua:bridgecrewio/checkov" = "3.4.5"
 "aqua:aws/aws-cli" = "2.44.0"
 
 [settings]
@@ -71,7 +71,7 @@ run = "python3 scripts/ci/validate_opentofu.py"
 
 [tasks."scan:iac"]
 description = "Scan the repository with Checkov and produce console and SARIF results"
-run = "uv run --project tools/checkov --locked --no-build --python python3 checkov --directory . --output cli --output sarif --output-file-path console,results.sarif"
+run = "checkov --directory . --output cli --output sarif --output-file-path console,results.sarif"
 
 [tasks."build:oconnordev"]
 description = "Build a minimal resume release with a continuous PDF and local preview"

@@ -175,7 +175,7 @@ mise exec -- python3 -m unittest scripts/ci/tests/test_github_settings_adoption.
 mise exec -- ruff check scripts/ci/tests/test_github_settings_adoption.py
 mise exec -- ruff format --check scripts/ci/tests/test_github_settings_adoption.py
 mise exec -- tflint --chdir=infra/github/oconnordev --format=compact
-mise exec -- uv run --project tools/checkov --locked --no-build --python python3 checkov --directory infra/github/oconnordev --framework terraform
+mise exec -- checkov --directory infra/github/oconnordev --framework terraform
 ```
 
 Tests evaluate production HCL with OpenTofu mock-provider plans and the exact
