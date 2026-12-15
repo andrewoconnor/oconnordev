@@ -26,61 +26,61 @@ url_api = "https://api.github.com/repos/rhysd/actionlint/releases/assets/3849248
 provenance = "github-attestations"
 
 [[tools."aqua:aws/aws-cli"]]
-version = "2.43.4"
+version = "2.44.0"
 backend = "aqua:aws/aws-cli"
-specifiers = ["2.43.4"]
+specifiers = ["2.44.0"]
 
 [tools."aqua:aws/aws-cli"."platforms.linux-x64"]
-checksum = "blake3:6da5ed29931eba527539e3d8bdb75fb4f3e5bac7a375d5d66f422bd1a0dbf039"
-url = "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.43.4.zip"
+checksum = "blake3:2fa9583e275f2857114819af95573a615fa87f893e8fc682b5e88f30b65ed5d8"
+url = "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.44.0.zip"
 
 [tools."aqua:aws/aws-cli"."platforms.macos-arm64"]
-url = "https://awscli.amazonaws.com/AWSCLIV2-2.43.4.pkg"
+url = "https://awscli.amazonaws.com/AWSCLIV2-2.44.0.pkg"
 
 [tools."aqua:aws/aws-cli"."platforms.macos-x64"]
-url = "https://awscli.amazonaws.com/AWSCLIV2-2.43.4.pkg"
+url = "https://awscli.amazonaws.com/AWSCLIV2-2.44.0.pkg"
 
 [[tools."aqua:bridgecrewio/checkov"]]
-version = "3.3.30"
+version = "3.4.5"
 backend = "aqua:bridgecrewio/checkov"
-specifiers = ["3.3.30"]
+specifiers = ["3.4.5"]
 
 [tools."aqua:bridgecrewio/checkov"."platforms.linux-x64"]
-checksum = "sha256:c797cca544ce6cfc64b3edff2efa6e53982c0d540b6fdcf851f7fcc9bf040e7a"
-url = "https://github.com/bridgecrewio/checkov/releases/download/3.3.30/checkov_linux_X86_64.zip"
-url_api = "https://api.github.com/repos/bridgecrewio/checkov/releases/assets/660733020"
+checksum = "sha256:8b088b4b7c0ffffa47c5c463978057187c457b62ccdcc2137697d5b3be3de79e"
+url = "https://github.com/bridgecrewio/checkov/releases/download/3.4.5/checkov_linux_X86_64.zip"
+url_api = "https://api.github.com/repos/bridgecrewio/checkov/releases/assets/741419961"
 
 [tools."aqua:bridgecrewio/checkov"."platforms.macos-arm64"]
-checksum = "sha256:22844857d63d9e1ab1f649ae5c807d1b5f0570eab87ac26a35637ba647590807"
-url = "https://github.com/bridgecrewio/checkov/releases/download/3.3.30/checkov_darwin_X86_64.zip"
-url_api = "https://api.github.com/repos/bridgecrewio/checkov/releases/assets/660733163"
+checksum = "sha256:53dad6f879ff290d8c97284478b3312b79e4e2c85e40081db574268386fd89c0"
+url = "https://github.com/bridgecrewio/checkov/releases/download/3.4.5/checkov_darwin_X86_64.zip"
+url_api = "https://api.github.com/repos/bridgecrewio/checkov/releases/assets/741420285"
 
 [tools."aqua:bridgecrewio/checkov"."platforms.macos-x64"]
-checksum = "sha256:22844857d63d9e1ab1f649ae5c807d1b5f0570eab87ac26a35637ba647590807"
-url = "https://github.com/bridgecrewio/checkov/releases/download/3.3.30/checkov_darwin_X86_64.zip"
-url_api = "https://api.github.com/repos/bridgecrewio/checkov/releases/assets/660733163"
+checksum = "sha256:53dad6f879ff290d8c97284478b3312b79e4e2c85e40081db574268386fd89c0"
+url = "https://github.com/bridgecrewio/checkov/releases/download/3.4.5/checkov_darwin_X86_64.zip"
+url_api = "https://api.github.com/repos/bridgecrewio/checkov/releases/assets/741420285"
 
 [[tools.biome]]
-version = "2.6.10"
+version = "2.6.11"
 backend = "aqua:biomejs/biome"
-specifiers = ["2.6.10"]
+specifiers = ["2.6.11"]
 
 [tools.biome."platforms.linux-x64"]
-checksum = "sha256:9a81ccc455f1705939cd3220f8b5bc77cd726e2ab81cb7e9e60ecf1b1421bfc6"
-url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.10/biome-linux-x64"
-url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/826454441"
+checksum = "sha256:c94c3ec02725db5bbeef2904990238f0321e8ba7c6a9f98b94f294719b0d3173"
+url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.11/biome-linux-x64"
+url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/870454254"
 provenance = "github-attestations"
 
 [tools.biome."platforms.macos-arm64"]
-checksum = "sha256:2021b7210f3c6325b815ad53b2dbc6a51cad3938780968b938e992039abe24a4"
-url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.10/biome-darwin-arm64"
-url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/826454446"
+checksum = "sha256:d8242c51befc5685867cf6d103455e67a54a3de203f2287887806a95352f3f2b"
+url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.11/biome-darwin-arm64"
+url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/870454261"
 provenance = "github-attestations"
 
 [tools.biome."platforms.macos-x64"]
-checksum = "sha256:9c30ff311ce77153e89357f8149fcdaf8241290269f727250a08a334e94d4fdc"
-url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.10/biome-darwin-x64"
-url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/826454443"
+checksum = "sha256:5f0719892639cbc60736db80f904a17dfbe678ac8828400c2aa6f568cae2f8ed"
+url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.11/biome-darwin-x64"
+url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/870454255"
 provenance = "github-attestations"
 
 [[tools.node]]
@@ -141,32 +141,32 @@ url = "https://github.com/astral-sh/python-build-standalone/releases/download/20
 provenance = "github-attestations"
 
 [[tools.ruff]]
-version = "0.17.6"
+version = "0.17.7"
 backend = "aqua:astral-sh/ruff"
-specifiers = ["0.17.6"]
+specifiers = ["0.17.7"]
 
 [tools.ruff."platforms.linux-x64"]
-checksum = "sha256:94b33791f48cd54ab35ad673a443a5c001d3e6d87effeaba9899070b700d45f3"
-url = "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/768307340"
+checksum = "sha256:1dedddb9cf7cf14b1e15192a5b8fc916a0fcab9517ada3a1a861f9cbcdd3a3cf"
+url = "https://github.com/astral-sh/ruff/releases/download/0.17.7/ruff-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/861230388"
 provenance = "github-attestations"
 
 [tools.ruff."platforms.macos-arm64"]
-checksum = "sha256:72a886253072cd1bb6a5978a33a5a7add848ee315a8b0f1589f164a11c26328d"
-url = "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/768306954"
+checksum = "sha256:85eeaf4bebec0a151e030f923096612a2a4eb6b55c676a8842f407ad2fac5ccf"
+url = "https://github.com/astral-sh/ruff/releases/download/0.17.7/ruff-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/861229879"
 provenance = "github-attestations"
 
 [tools.ruff."platforms.macos-x64"]
-checksum = "sha256:5e554db9c2663e1b84911446cab0a9fd4aa6d9a14dc751a4869d2f92209dcb70"
-url = "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-x86_64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/768307253"
+checksum = "sha256:bc02f80afc48d0ff3d07c1eab066901f5119283eda815a315ac0c6cfbfb604a3"
+url = "https://github.com/astral-sh/ruff/releases/download/0.17.7/ruff-x86_64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/861230254"
 provenance = "github-attestations"
 
 [[tools.rust]]
-version = "1.99.1"
+version = "1.100.1"
 backend = "core:rust"
-specifiers = ["1.99.1"]
+specifiers = ["1.100.1"]
 
 [tools.rust.options]
 components = "clippy,rustfmt"

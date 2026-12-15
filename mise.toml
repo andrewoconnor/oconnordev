@@ -1,15 +1,15 @@
 [tools]
-rust = { version = "1.99.1", profile = "minimal", components = ["rustfmt", "clippy"] }
+rust = { version = "1.100.1", profile = "minimal", components = ["rustfmt", "clippy"] }
 opentofu = "1.13.11"
 tflint = "0.66.0"
 actionlint = "1.7.12"
 shellcheck = "0.12.0"
 python = "3.14.9"
-ruff = "0.17.6"
-biome = "2.6.10"
+ruff = "0.17.7"
+biome = "2.6.11"
 node = "26.12.1"
-"aqua:bridgecrewio/checkov" = "3.3.30"
-"aqua:aws/aws-cli" = "2.43.4"
+"aqua:bridgecrewio/checkov" = "3.4.5"
+"aqua:aws/aws-cli" = "2.44.0"
 
 [settings]
 lockfile = true
