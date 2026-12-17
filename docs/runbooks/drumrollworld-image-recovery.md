@@ -7,10 +7,13 @@ using original source masters. None of these commands uploads to S3.
 ## Recorded public assets
 
 [`../assets/drumrollworld-published-assets.json`](../assets/drumrollworld-published-assets.json)
-records all 98 app-referenced image and video URLs at its recorded repository revision:
-37 original artifact photographs, their 37 thumbnails, 2 entry videos with their 2
-poster frames and 2 poster thumbnails, 17 globe delivery textures/JPEGs, and the favicon. Every entry includes an actual streamed SHA-256, byte size, observation
-time, public URL, and mapped `s3://drumrollworld-web/images/...` key. Photo attribution
+records 108 app-referenced URLs: 42 original artifact photographs, their 42
+thumbnails, 2 entry videos with their 2 poster frames and 2 poster thumbnails,
+17 globe delivery textures/JPEGs, and the favicon. The 98 original public records
+include observation times. The five Hathor originals and five thumbnails use
+SHA-256 hashes and sizes from the local upload package, not HTTP observations.
+Upload `images/hathor-sistrum/` unchanged before deploying the entry, then verify
+remote bytes with the command below. Photo attribution
 and licenses are retained from the app data. This is not a complete bucket inventory;
 S3 version IDs were unavailable through public HTTP. Hashes are not S3 ETags.
 
