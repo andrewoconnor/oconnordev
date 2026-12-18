@@ -800,7 +800,7 @@ async function init() {
       return group;
     })
     .customThreeObjectUpdate((obj, d) => {
-      if (!d.__coords) d.__coords = globe.getCoords(d.lat, d.lng, 0.04);
+      if (!d.__coords) d.__coords = globe.getCoords(d.lat, d.lng, 0.005);
       const { x, y, z } = d.__coords;
       obj.position.set(x, y, z);
       obj.lookAt(_lookVec.set(x, y, z).multiplyScalar(2));
