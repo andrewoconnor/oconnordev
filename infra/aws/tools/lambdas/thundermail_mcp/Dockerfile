@@ -1,6 +1,6 @@
 # Build on the native ARM64 runner, on the same AL2023 ABI as the runtime.
 # No build credentials, Node, HTTP server, Lambda Web Adapter or secret fetch.
-FROM public.ecr.aws/lambda/provided:al2023@sha256:41a214264b02286fd7089b663319aecb300e999cc2528c4a1b83d22a97762364 AS build
+FROM public.ecr.aws/lambda/provided:al2023@sha256:a1413faebf7e769ee4f70e8dbb1ba45a2902add1362b230086bb3b1a6d2821fb AS build
 RUN dnf install -y gcc gcc-c++ cmake glibc-devel binutils make tar gzip xz && dnf clean all
 WORKDIR /build
 RUN curl -fSL https://github.com/jdx/mise/releases/download/v2026.10.17/mise-v2026.10.17-linux-arm64-musl -o /usr/local/bin/mise \
@@ -15,7 +15,7 @@ COPY infra/aws/tools/lambdas/thundermail_mcp/src ./src
 RUN mise exec rust -- cargo test --locked && mise exec rust -- cargo build --locked --release \
     && install -m 755 target/release/thundermail-native-read /build/bootstrap
 # checkov:skip=CKV_DOCKER_2:Native Lambda Runtime API client has no listener; Docker health is not Lambda readiness. See README.md.
-FROM public.ecr.aws/lambda/provided:al2023@sha256:41a214264b02286fd7089b663319aecb300e999cc2528c4a1b83d22a97762364
+FROM public.ecr.aws/lambda/provided:al2023@sha256:a1413faebf7e769ee4f70e8dbb1ba45a2902add1362b230086bb3b1a6d2821fb
 COPY --chmod=0755 --from=build /build/bootstrap /var/runtime/bootstrap
 COPY --chmod=0644 infra/aws/tools/lambdas/thundermail_mcp/LICENSE.upstream /usr/share/licenses/thundermail/LICENSE.upstream
 COPY --chmod=0644 infra/aws/tools/lambdas/thundermail_mcp/extraction.json /usr/share/licenses/thundermail/extraction.json
