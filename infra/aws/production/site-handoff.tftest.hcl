@@ -64,3 +64,51 @@ run "shared_zone_certificate_and_dnssec_stay_production" {
     error_message = "Shared zone, wildcard certificate and DNSSEC must stay in production for Hermes MCP."
   }
 }
+
+run "no_plan_trust_without_integration" {
+  command = plan
+
+  assert {
+    condition     = length(aws_iam_role.drumroll_plan) == 0
+    error_message = "No role may exist before Spacelift supplies the pilot integration."
+  }
+}
+
+run "drumroll_plan_is_read_only" {
+  command = plan
+
+  variables {
+    drumroll_plan_trust = {
+      account_id     = "123456789012"
+      integration_id = "01AAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+  }
+
+  assert {
+    condition = (
+      jsondecode(aws_iam_role.drumroll_plan[0].assume_role_policy).Statement[0].Condition.StringEquals["sts:ExternalId"] == "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@drumrollworld@read" &&
+      jsondecode(aws_iam_role.drumroll_plan[0].assume_role_policy).Statement[0].Principal.AWS == "arn:aws:iam::123456789012:root"
+    )
+    error_message = "Only the pilot's native read attachment may assume this role."
+  }
+
+  assert {
+    condition = alltrue([
+      for statement in jsondecode(aws_iam_role_policy.drumroll_plan[0].policy).Statement :
+      statement.Effect == "Allow" && statement.Resource != "*" && alltrue([
+        for action in statement.Action : can(regex("^(acm|cloudfront|cloudwatch|iam|route53|s3):(Get|List|Describe)[A-Za-z0-9]+$", action)) && !startswith(action, "s3:GetObject")
+      ])
+    ])
+    error_message = "Only explicit metadata reads are allowed; no role chaining, object contents or writes."
+  }
+}
+
+run "reject_wildcard_integration" {
+  command = plan
+
+  variables {
+    drumroll_plan_trust = { account_id = "123456789012", integration_id = "*" }
+  }
+
+  expect_failures = [var.drumroll_plan_trust]
+}

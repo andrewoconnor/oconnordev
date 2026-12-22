@@ -2,6 +2,16 @@
 
 Use this runbook for new stack bootstraps and state-sensitive AWS changes. The current account boundaries and dependency graph are described in [the architecture overview](../architecture/README.md).
 
+## Privileged runs
+
+Keep pull requests set to **Collaborators only** under GitHub Settings → General → Features. The required validation workflow checks the repository setting, not the identity of a PR author. Keep Spacelift's default [fork exclusion](https://docs.spacelift.io/concepts/policy/push-policy#allow-forks); do not enable `allow_fork`.
+
+The administrative, GitHub App and AWS stacks ignore repository runtime configuration and require `TRACKED` on `master` before OpenTofu initialization. Proposed runs on affected stacks fail at initialization by design. Do not promote or retry old runs. The hook stops execution, not credential issuance; review all code before merging.
+
+1. Apply `oconnordev` from reviewed `master`. Discard queued or unconfirmed runs prepared before the guard. Confirm the eight stacks have the hook, `feature:ignore_runtime_config`, no run promotion and manual apply.
+2. Confirm a feature branch run stops at the guard before `tofu init` and a fresh tracked `master` run reaches planning. If the administrative stack blocks a legitimate run, inspect the computed run type and commit branch. The owner can correct the hook in stack settings before retrying reviewed `master`.
+3. Check `TF_VAR_drumroll_plan_trust` is present on `oconnordev-production` before starting a fresh tracked plan. Expect the pilot IAM role and inline policy. Verify the trust matches the Spacelift service account and exact `drumrollworld@read` external ID. The `drumrollworld-plan` integration is unattached; its creation alone does not restrict existing credentials.
+
 ## Stack apply order
 
 1. Apply `infra/spacelift` first to create or update the managed stack graph and AWS integration. The four organization account stacks assume their account's `role/spacelift`; the DrumrollWorld static-site workload stack also uses the PRODUCTION account's role.

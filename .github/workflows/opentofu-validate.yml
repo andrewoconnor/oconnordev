@@ -21,6 +21,14 @@ jobs:
       MISE_LOCKED: '1'
 
     steps:
+      - name: Require collaborator-only pull requests
+        if: github.repository == 'andrewoconnor/oconnordev'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          policy=$(gh api "repos/$GITHUB_REPOSITORY" --jq '.pull_request_creation_policy')
+          test "$policy" = collaborators_only
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

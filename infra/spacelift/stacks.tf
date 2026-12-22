@@ -12,7 +12,9 @@ resource "spacelift_stack" "accounts" {
 
   autodeploy            = false
   protect_from_deletion = true
-  labels                = ["managed", "depends-on:${spacelift_stack.oconnordev.id}"]
+  allow_run_promotion   = false
+  before_init           = [chomp(local.trusted_init)]
+  labels                = ["managed", "depends-on:${spacelift_stack.oconnordev.id}", "feature:ignore_runtime_config"]
 
   terraform_workflow_tool      = "OPEN_TOFU"
   terraform_version            = local.tofu_version
@@ -32,7 +34,9 @@ resource "spacelift_stack" "github_repository_config" {
 
   autodeploy            = false
   protect_from_deletion = true
-  labels                = ["managed", "depends-on:${spacelift_stack.oconnordev.id}"]
+  allow_run_promotion   = false
+  before_init           = [chomp(local.trusted_init)]
+  labels                = ["managed", "depends-on:${spacelift_stack.oconnordev.id}", "feature:ignore_runtime_config"]
 
   terraform_workflow_tool      = "OPEN_TOFU"
   terraform_version            = local.tofu_version
