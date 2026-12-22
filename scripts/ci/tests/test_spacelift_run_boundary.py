@@ -20,6 +20,9 @@ class RunBoundaryTests(unittest.TestCase):
             ("PROPOSED", "hermes/test", False),
             ("PROPOSED", "master", False),
             ("TASK", "master", False),
+            ("DESTROY", "master", False),
+            ("TESTING", "master", False),
+            ("PARSE", "master", False),
             ("TRACKED", None, False),
             (None, "master", False),
         ):

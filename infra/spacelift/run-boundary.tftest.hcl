@@ -19,7 +19,11 @@ run "privileged_stacks_require_tracked_master" {
   assert {
     condition = alltrue([
       for stack in concat(
-        [spacelift_stack.oconnordev, spacelift_stack.github_repository_config[0]],
+        [
+          spacelift_stack.oconnordev,
+          spacelift_stack.github_repository_config[0],
+          spacelift_stack.gcp_google_auth,
+        ],
         values(spacelift_stack.accounts)
         ) : (
         stack.branch == "master" && !stack.autodeploy && !stack.allow_run_promotion &&
