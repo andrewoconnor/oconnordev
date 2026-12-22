@@ -202,6 +202,11 @@ run "github_settings_reads_are_repository_scoped" {
   }
 
   assert {
+    condition     = length(aws_bedrockagentcore_policy.github_update_description) == 1 && contains(local.github_native_tools, "update_pull_request") && !contains(local.github_read_tools, "update_pull_request")
+    error_message = "Description edits require a dedicated write policy."
+  }
+
+  assert {
     condition     = local.github_native_tools == local.github_policy_tools && length(local.github_read_tools) == 9
     error_message = "The manifest and Cedar policy tools must match exactly with nine reads."
   }
@@ -230,7 +235,7 @@ run "github_empty_allowlist_denies_all_reads" {
   }
 
   assert {
-    condition     = length(aws_bedrockagentcore_policy.github_read) == 0 && length(aws_bedrockagentcore_policy.github_branch_write) == 0 && length(aws_bedrockagentcore_policy.github_create_draft_pr) == 0
+    condition     = length(aws_bedrockagentcore_policy.github_read) == 0 && length(aws_bedrockagentcore_policy.github_branch_write) == 0 && length(aws_bedrockagentcore_policy.github_create_draft_pr) == 0 && length(aws_bedrockagentcore_policy.github_update_description) == 0
     error_message = "An empty repository allowlist must create no GitHub permits."
   }
 }

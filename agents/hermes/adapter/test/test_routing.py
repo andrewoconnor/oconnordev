@@ -10,6 +10,122 @@ from .test_support import (
 
 
 class RoutingTests(unittest.TestCase):
+    def test_description_update_requires_verified_same_repo_draft(self):
+        transport = FakeTransport()
+        client = make_forwarder(transport)
+        name = "update_pull_request"
+        identity = {"owner": "andrewoconnor", "repo": "oconnordev", "pullNumber": 42}
+        args = identity | {"body": "New text"}
+        request = rpc("tools/call", {"name": name, "arguments": args})
+        repo = {"full_name": "andrewoconnor/oconnordev"}
+        pr = {
+            "number": 42,
+            "state": "open",
+            "draft": True,
+            "merged": False,
+            "base": {"repo": repo},
+            "head": {"repo": repo, "ref": "hermes/topic"},
+        }
+        transport.pr_result = {"structuredContent": pr}
+        self.assertIn("result", client.handle(request))
+        read, write = transport.gateway_calls
+        self.assertEqual(
+            read[3]["params"],
+            {
+                "name": "github___pull_request_read",
+                "arguments": identity | {"method": "get"},
+            },
+        )
+        self.assertEqual(
+            write[3]["params"],
+            {"name": "github___update_pull_request", "arguments": args},
+        )
+        self.assertEqual(write[2]["X-MCP-Tools"], EXPECTED_TOOL_HEADER)
+        tools = client.handle(rpc("tools/list"))["result"]["tools"]
+        schema = next(t["inputSchema"] for t in tools if t["name"] == name)
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(set(schema["properties"]), set(args))
+        self.assertEqual(set(schema["required"]), set(args))
+        self.assertNotIn("const", schema["properties"]["repo"])
+
+        other = {"full_name": "andrewoconnor/openmw-nx2"}
+        other_request = rpc(
+            "tools/call", {"name": name, "arguments": args | {"repo": "openmw-nx2"}}
+        )
+        transport.gateway_calls.clear()
+        self.assertIn("error", client.handle(other_request))
+        self.assertEqual(len(transport.gateway_calls), 1)
+        transport.pr_result = {
+            "structuredContent": pr
+            | {
+                "base": {"repo": other},
+                "head": {"ref": "hermes/port", "repo": other},
+            }
+        }
+        transport.gateway_calls.clear()
+        self.assertIn("result", client.handle(other_request))
+        read, write = transport.gateway_calls
+        self.assertEqual(read[3]["params"]["arguments"]["repo"], "openmw-nx2")
+        self.assertEqual(write[3]["params"]["arguments"], args | {"repo": "openmw-nx2"})
+
+        for change in (
+            {"draft": False},
+            {"merged": True},
+            {"state": "closed"},
+            {"number": 43},
+            {"head": None},
+            {"base": {}},
+            {"head": {"ref": "hermes/x", "repo": {"full_name": "fork/oconnordev"}}},
+            *(
+                {"head": {"ref": ref, "repo": repo}}
+                for ref in ("master", "hermes/", "x/hermes/x")
+            ),
+        ):
+            with self.subTest(change=change):
+                transport.gateway_calls.clear()
+                transport.pr_result = {"structuredContent": pr | change}
+                self.assertIn("error", client.handle(request))
+                self.assertEqual(
+                    [c[3]["params"]["name"] for c in transport.gateway_calls],
+                    ["github___pull_request_read"],
+                )
+        for result in (
+            {},
+            {"isError": True, "structuredContent": pr},
+            {"structuredContent": []},
+        ):
+            transport.pr_result = result
+            self.assertIn("error", client.handle(request))
+
+    def test_description_rejects_other_fields_and_repositories_before_forwarding(self):
+        transport = FakeTransport()
+        client = make_forwarder(transport)
+        args = {
+            "owner": "andrewoconnor",
+            "repo": "oconnordev",
+            "pullNumber": 42,
+            "body": "New text",
+        }
+        for change in (
+            {"title": "x"},
+            {"draft": True},
+            {"head": "hermes/x"},
+            {"owner": "outside"},
+            {"repo": "outside/openmw-nx2"},
+            {"repo": ""},
+            {"pullNumber": True},
+            {"pullNumber": 0},
+            {"body": None},
+        ):
+            result = client.handle(
+                rpc(
+                    "tools/call",
+                    {"name": "update_pull_request", "arguments": args | change},
+                )
+            )
+            self.assertIn("error", result)
+        self.assertEqual(transport.gateway_calls, [])
+
     def test_native_settings_reads_use_exact_github_actions_and_manifest_header(self):
         for name in (
             "repository_ruleset_read",

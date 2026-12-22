@@ -19,6 +19,7 @@ TARGET_TOOLS = {
         "push_files",
         "delete_file",
         "create_pull_request",
+        "update_pull_request",
         "pull_request_read",
         "get_job_logs",
         "repository_ruleset_read",

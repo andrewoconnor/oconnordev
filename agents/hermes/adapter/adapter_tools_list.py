@@ -4,6 +4,16 @@ from typing import Any
 
 from adapter_config import MAX_TOOL_LIST_PAGES, AdapterError
 
+DESCRIPTION_FIELDS = {
+    "owner": {"type": "string", "const": "andrewoconnor"},
+    "repo": {
+        "type": "string",
+        "description": "Allowlisted repository name without owner.",
+    },
+    "pullNumber": {"type": "integer", "minimum": 1},
+    "body": {"type": "string"},
+}
+
 
 class _ToolsListMixin:
     def _tools_list(self, message: dict[str, Any]) -> dict[str, Any] | None:
@@ -63,6 +73,17 @@ class _ToolsListMixin:
                 if target.tool_schemas is not None:
                     exposed.update(target.tool_schemas[logical_name])
                 exposed["name"] = client_name
+                if client_name == "update_pull_request":
+                    exposed["description"] = (
+                        "Replace the description of an open draft PR "
+                        "from a same-repository hermes/* branch."
+                    )
+                    exposed["inputSchema"] = {
+                        "type": "object",
+                        "properties": DESCRIPTION_FIELDS,
+                        "required": list(DESCRIPTION_FIELDS),
+                        "additionalProperties": False,
+                    }
                 # Strict MCP clients require an explicit object root. This is
                 # optional metadata: omit incompatible schemas, never rewrite
                 # them or wrap the actual tool result to fit a different shape.

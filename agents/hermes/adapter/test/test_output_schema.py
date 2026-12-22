@@ -67,7 +67,10 @@ class OutputSchemaTests(unittest.TestCase):
                 for item in original["result"]["tools"]
                 if item["name"] == forwarder._owners[base["name"]].prefix + base["name"]
             )
-            self.assertEqual(tool, {**upstream, "name": base["name"]})
+            expected = {**upstream, "name": base["name"]}
+            if base["name"] == "update_pull_request":
+                expected["inputSchema"] = base["inputSchema"]
+            self.assertEqual(tool, expected)
         self.assertEqual(page, original)
 
     def test_absent_schema_stays_absent(self):
