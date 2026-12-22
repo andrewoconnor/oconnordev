@@ -2,6 +2,21 @@
 
 Use this runbook for new stack bootstraps and state-sensitive AWS changes. The current account boundaries and dependency graph are described in [the architecture overview](../architecture/README.md).
 
+## Privileged runs
+
+Keep pull requests set to **Collaborators only** under GitHub Settings → General → Features. The required validation workflow checks the repository setting on pull requests to `master`, not continuously. Keep Spacelift's default [fork exclusion](https://docs.spacelift.io/concepts/policy/push-policy#allow-forks); do not enable `allow_fork`.
+
+The administrative, GitHub App, GCP and AWS stacks ignore repository runtime configuration and require `TRACKED` on `master` before OpenTofu initialization. Proposed runs fail at initialization by design. The hook stops OpenTofu, not credential issuance; review all code before merging.
+
+The guard also rejects `TASK`, `TESTING`, `PARSE` and `DESTROY`, even on `master`. This does not prevent a tracked apply from deleting resources. For an intentional teardown, the owner must review and apply a temporary exception allowing `DESTROY` on `master` only for the target stack, then restore the guard if the stack remains. Stack deletion protection is separate.
+
+### Guard rollout and Drumroll World pilot
+
+1. Apply `oconnordev` from reviewed `master`. Discard queued or unconfirmed runs prepared before the guard. Confirm all nine stacks have the hook, `feature:ignore_runtime_config`, no run promotion and manual apply.
+2. Confirm a feature branch run stops at the guard before `tofu init` and a fresh tracked `master` run reaches planning. If the administrative stack blocks a legitimate run, inspect the computed run type and commit branch. The owner can correct the hook in stack settings before retrying reviewed `master`.
+3. Check `TF_VAR_drumroll_plan_trust` is present on `oconnordev-production` before starting a fresh tracked plan. Expect the pilot IAM role and inline policy. Verify the Spacelift service account and compare the entire external ID with `spacelift_aws_integration_attachment_external_id` for the read-only attachment (`read = true`, `write = false`). The `drumrollworld` segment must match the target stack slug, not the integration name.
+4. Keep the guard in place. The pilot integration is unattached. Before testing the split, replace the `assume_role` block in `infra/aws/drumrollworld/providers.tf` with direct, phase-specific credentials for PRODUCTION. Do not grant the plan role `sts:AssumeRole` into `role/spacelift` (administrator). Verify read-only refresh and the separate apply identity on tracked `master` before allowing previews.
+
 ## Stack apply order
 
 1. Apply `infra/spacelift` first to create or update the managed stack graph and AWS integration. The four organization account stacks assume their account's `role/spacelift`; the DrumrollWorld static-site workload stack also uses the PRODUCTION account's role.

@@ -10,7 +10,9 @@ resource "spacelift_stack" "gcp_google_auth" {
 
   autodeploy            = false
   protect_from_deletion = true
-  labels                = ["managed", "depends-on:${spacelift_stack.oconnordev.id}"]
+  allow_run_promotion   = false
+  before_init           = [chomp(local.trusted_init)]
+  labels                = ["managed", "depends-on:${spacelift_stack.oconnordev.id}", "feature:ignore_runtime_config"]
 
   terraform_workflow_tool      = "OPEN_TOFU"
   terraform_version            = local.tofu_version

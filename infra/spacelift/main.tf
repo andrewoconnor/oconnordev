@@ -5,6 +5,12 @@ data "spacelift_role" "space_admin" {
 
 locals {
   tofu_version = "1.13.11"
+  trusted_init = <<-SH
+    if [ "$TF_VAR_spacelift_run_type" != TRACKED ] || [ "$TF_VAR_spacelift_commit_branch" != master ]; then
+      echo 'OpenTofu initialization requires a tracked run on master.' >&2
+      exit 1
+    fi
+  SH
 
   managed_stacks = {
     general = {
@@ -65,7 +71,9 @@ resource "spacelift_stack" "oconnordev" {
   additional_project_globs = ["infra/aws/accounts.json"]
 
   autodeploy            = false
-  github_action_deploy  = false
+  allow_run_promotion   = false
+  labels                = ["feature:ignore_runtime_config"]
+  before_init           = [chomp(local.trusted_init)]
   protect_from_deletion = true
 
   terraform_workflow_tool      = "OPEN_TOFU"
