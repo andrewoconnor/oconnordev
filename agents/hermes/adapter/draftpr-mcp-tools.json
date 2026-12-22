@@ -1,0 +1,34 @@
+{
+  "client_tool_prefix": "draftpr-",
+  "gateway_action_prefix": "draftpr___",
+  "tools": [
+    "updateDescription"
+  ],
+  "toolSchemas": [
+    {
+      "name": "updateDescription",
+      "description": "Replace only the description of an open andrewoconnor/oconnordev draft PR from a same-repository hermes/* branch.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "pullNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "Pull request number in andrewoconnor/oconnordev."
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Complete replacement Markdown description."
+          }
+        },
+        "required": [
+          "pullNumber",
+          "body"
+        ]
+      }
+    }
+  ]
+}

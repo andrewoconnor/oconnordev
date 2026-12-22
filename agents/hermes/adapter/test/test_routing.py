@@ -10,6 +10,34 @@ from .test_support import (
 
 
 class RoutingTests(unittest.TestCase):
+    def test_draft_description_has_dedicated_action_and_no_general_editor(self):
+        transport = FakeTransport()
+        client = make_forwarder(transport)
+        name = "draftpr-updateDescription"
+        tools = client.handle(rpc("tools/list"))["result"]["tools"]
+        schema = next(t["inputSchema"] for t in tools if t["name"] == name)
+        self.assertFalse(schema["additionalProperties"])
+        args = {"pullNumber": 42, "body": "Description"}
+        self.assertEqual(set(schema["properties"]), set(args))
+        self.assertEqual(set(schema["required"]), set(args))
+        client.handle(rpc("tools/call", {"name": name, "arguments": args}))
+        call = transport.gateway_calls[-1]
+        self.assertNotIn("X-MCP-Tools", call[2])
+        self.assertEqual(
+            call[3]["params"],
+            {"name": "draftpr___updateDescription", "arguments": args},
+        )
+        for denied in (
+            "update_pull_request",
+            "github___update_pull_request",
+            "draftpr___updateDescription",
+        ):
+            self.assertIn(
+                "error",
+                client.handle(rpc("tools/call", {"name": denied, "arguments": args})),
+            )
+        self.assertIs(transport.gateway_calls[-1], call)
+
     def test_native_settings_reads_use_exact_github_actions_and_manifest_header(self):
         for name in (
             "repository_ruleset_read",

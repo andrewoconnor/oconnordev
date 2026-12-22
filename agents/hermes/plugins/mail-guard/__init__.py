@@ -74,6 +74,7 @@ WRITE_TOOLS = frozenset(
         "push_files",
         "delete_file",
         "create_pull_request",
+        "draftpr-updateDescription",
         "aws___run_script",
     }
 )

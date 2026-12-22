@@ -74,6 +74,7 @@ OUTLOOK_TOOLS = {
 }
 EXPECTED_TOOLS = (
     GITHUB_TOOLS
+    | {"draftpr-updateDescription"}
     | AWS_TOOLS
     | SPACELIFT_TOOLS
     | THUNDERMAIL_TOOLS
