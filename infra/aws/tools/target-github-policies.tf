@@ -71,11 +71,11 @@ resource "aws_bedrockagentcore_policy" "github_branch_write" {
 }
 
 resource "aws_bedrockagentcore_policy" "github_update_description" {
-  count = contains(var.hermes_github_allowed_repositories, "oconnordev") ? 1 : 0
+  count = length(var.hermes_github_allowed_repositories) > 0 ? 1 : 0
 
   name             = "HermesGitHubUpdateDescription"
   policy_engine_id = aws_bedrockagentcore_policy_engine.hermes.policy_engine_id
-  description      = "Allow only description edits to andrewoconnor/oconnordev pull requests."
+  description      = "Allow only pull request description edits in allowlisted andrewoconnor repositories."
   validation_mode  = "FAIL_ON_ANY_FINDINGS"
 
   definition {
@@ -88,7 +88,7 @@ resource "aws_bedrockagentcore_policy" "github_update_description" {
         )
         when {
           context.input has owner && context.input.owner == "andrewoconnor" &&
-          context.input has repo && context.input.repo == "oconnordev" &&
+          context.input has repo && ${local.github_cedar_repo_set}.contains(context.input.repo) &&
           context.input has pullNumber && context.input has body &&
           !(context.input has title) && !(context.input has base) &&
           !(context.input has state) && !(context.input has draft) &&

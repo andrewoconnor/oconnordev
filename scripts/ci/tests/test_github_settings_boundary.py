@@ -94,11 +94,11 @@ class GitHubSettingsBoundaryTests(unittest.TestCase):
 {schema_variable}
 variable "hermes_github_allowed_repositories" {{
   type = set(string)
-  default = ["oconnordev"]
+  default = ["oconnordev", "openmw-nx2"]
 }}
 variable "hermes_github_default_branches" {{
   type = map(string)
-  default = {{ oconnordev = "master" }}
+  default = {{ oconnordev = "master", openmw-nx2 = "master" }}
 }}
 variable "fixture_gateway" {{ default = {json.dumps(GATEWAY)} }}
 locals {{
@@ -171,6 +171,7 @@ resource "terraform_data" "read_binding" {{
         tool = "update_pull_request"
         args = self.arguments(tool) | {"pullNumber": 42, "body": "New text"}
         self.assertTrue(self.decision(tool, args))
+        self.assertTrue(self.decision(tool, args | {"repo": "openmw-nx2"}))
         self.assertFalse(self.decision(tool, args, gateway="other"))
         self.assertFalse(self.decision(tool, args, wire=False))
         for field in args:
@@ -179,7 +180,7 @@ resource "terraform_data" "read_binding" {{
             )
         for field, value in {
             "owner": "other",
-            "repo": "openmw-nx2",
+            "repo": "outside",
             "title": "x",
             "base": "other",
             "state": "closed",

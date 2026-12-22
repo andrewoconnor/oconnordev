@@ -46,6 +46,27 @@ class RoutingTests(unittest.TestCase):
         self.assertFalse(schema["additionalProperties"])
         self.assertEqual(set(schema["properties"]), set(args))
         self.assertEqual(set(schema["required"]), set(args))
+        self.assertNotIn("const", schema["properties"]["repo"])
+
+        other = {"full_name": "andrewoconnor/openmw-nx2"}
+        other_request = rpc(
+            "tools/call", {"name": name, "arguments": args | {"repo": "openmw-nx2"}}
+        )
+        transport.gateway_calls.clear()
+        self.assertIn("error", client.handle(other_request))
+        self.assertEqual(len(transport.gateway_calls), 1)
+        transport.pr_result = {
+            "structuredContent": pr
+            | {
+                "base": {"repo": other},
+                "head": {"ref": "hermes/port", "repo": other},
+            }
+        }
+        transport.gateway_calls.clear()
+        self.assertIn("result", client.handle(other_request))
+        read, write = transport.gateway_calls
+        self.assertEqual(read[3]["params"]["arguments"]["repo"], "openmw-nx2")
+        self.assertEqual(write[3]["params"]["arguments"], args | {"repo": "openmw-nx2"})
 
         for change in (
             {"draft": False},
@@ -90,7 +111,8 @@ class RoutingTests(unittest.TestCase):
             {"draft": True},
             {"head": "hermes/x"},
             {"owner": "outside"},
-            {"repo": "openmw-nx2"},
+            {"repo": "outside/openmw-nx2"},
+            {"repo": ""},
             {"pullNumber": True},
             {"pullNumber": 0},
             {"body": None},

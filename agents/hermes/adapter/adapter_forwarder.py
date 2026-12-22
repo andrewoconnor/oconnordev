@@ -134,7 +134,8 @@ class AgentCoreForwarder(_ToolsListMixin):
             not isinstance(args, dict)
             or args.keys() != DESCRIPTION_FIELDS.keys()
             or args["owner"] != "andrewoconnor"
-            or args["repo"] != "oconnordev"
+            or not isinstance(args["repo"], str)
+            or not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", args["repo"])
             or type(args["pullNumber"]) is not int
             or args["pullNumber"] < 1
             or not isinstance(args["body"], str)
@@ -165,7 +166,7 @@ class AgentCoreForwarder(_ToolsListMixin):
                 and pr["merged"] is False
                 and pr["base"]["repo"]["full_name"]
                 == pr["head"]["repo"]["full_name"]
-                == "andrewoconnor/oconnordev"
+                == f"{args['owner']}/{args['repo']}"
                 and re.fullmatch(r"hermes/.+", pr["head"]["ref"])
             ):
                 return

@@ -6,7 +6,10 @@ from adapter_config import MAX_TOOL_LIST_PAGES, AdapterError
 
 DESCRIPTION_FIELDS = {
     "owner": {"type": "string", "const": "andrewoconnor"},
-    "repo": {"type": "string", "const": "oconnordev"},
+    "repo": {
+        "type": "string",
+        "description": "Allowlisted repository name without owner.",
+    },
     "pullNumber": {"type": "integer", "minimum": 1},
     "body": {"type": "string"},
 }
@@ -72,7 +75,7 @@ class _ToolsListMixin:
                 exposed["name"] = client_name
                 if client_name == "update_pull_request":
                     exposed["description"] = (
-                        "Replace the description of an open oconnordev draft PR "
+                        "Replace the description of an open draft PR "
                         "from a same-repository hermes/* branch."
                     )
                     exposed["inputSchema"] = {
