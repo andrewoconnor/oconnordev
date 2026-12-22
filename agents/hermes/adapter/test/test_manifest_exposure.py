@@ -37,13 +37,12 @@ class TargetManifestTests(unittest.TestCase):
                 "outlook",
                 "schwab",
                 "plaid",
-                "draftpr",
             },
         )
         self.assertEqual(GITHUB_TARGET.tools, GITHUB_TOOLS)
         self.assertEqual(AWS_TARGET.tools, AWS_TOOLS)
         self.assertEqual(SPACELIFT_TARGET.tools, SPACELIFT_TOOLS)
-        self.assertEqual(len(GITHUB_TARGET.tools), 13)
+        self.assertEqual(len(GITHUB_TARGET.tools), 14)
         self.assertEqual(len(AWS_TARGET.tools), 7)
         self.assertEqual(len(SPACELIFT_TARGET.tools), 3)
 

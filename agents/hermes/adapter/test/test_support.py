@@ -19,6 +19,7 @@ GITHUB_TOOLS = {
     "push_files",
     "delete_file",
     "create_pull_request",
+    "update_pull_request",
     "pull_request_read",
     "get_job_logs",
     "repository_ruleset_read",
@@ -74,7 +75,6 @@ OUTLOOK_TOOLS = {
 }
 EXPECTED_TOOLS = (
     GITHUB_TOOLS
-    | {"draftpr-updateDescription"}
     | AWS_TOOLS
     | SPACELIFT_TOOLS
     | THUNDERMAIL_TOOLS
@@ -206,6 +206,8 @@ class FakeTransport:
                 }
         elif message["method"] == "tools/call":
             result = {"content": [{"type": "text", "text": "safe"}]}
+            if message["params"]["name"] == "github___pull_request_read":
+                result = getattr(self, "pr_result", result)
         else:
             result = {"protocolVersion": "2025-03-26", "capabilities": {}}
         return _response(

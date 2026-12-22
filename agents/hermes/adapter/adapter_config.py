@@ -141,7 +141,7 @@ def _load_target(
     owned = None
     if schemas is not None:
         if (
-            name not in {"thundermail", "plaid", "draftpr"}
+            name not in {"thundermail", "plaid"}
             or not isinstance(schemas, list)
             or len(schemas) != len(tools)
             or {t.get("name") for t in schemas} != tools
@@ -166,7 +166,6 @@ def _load_target(
 
 TARGETS = (
     _load_target("github", "github-mcp-tools.json", toolset_header=True),
-    _load_target("draftpr", "draftpr-mcp-tools.json"),
     _load_target("aws", "aws-mcp-tools.json"),
     _load_target("spacelift", "spacelift-mcp-tools.json"),
     _load_target("thundermail", "thundermail-mcp-tools.json"),

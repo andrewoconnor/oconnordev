@@ -109,7 +109,7 @@ locals {
     push_files  = "context.input has files && !context.input.files.isEmpty() &&"
     delete_file = "context.input has path && context.input.path != \"\" &&"
   }
-  github_policy_tools   = setunion(local.github_read_tools, local.github_branch_tools, toset(["create_pull_request"]))
+  github_policy_tools   = setunion(local.github_read_tools, local.github_branch_tools, toset(["create_pull_request", "update_pull_request"]))
   github_cedar_repo_set = jsonencode(sort(tolist(var.hermes_github_allowed_repositories)))
 
   github_branch_policy_matrix = {

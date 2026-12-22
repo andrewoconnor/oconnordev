@@ -202,6 +202,11 @@ run "github_settings_reads_are_repository_scoped" {
   }
 
   assert {
+    condition     = length(aws_bedrockagentcore_policy.github_update_description) == 1 && contains(local.github_native_tools, "update_pull_request") && !contains(local.github_read_tools, "update_pull_request")
+    error_message = "Description edits require a dedicated write policy."
+  }
+
+  assert {
     condition     = local.github_native_tools == local.github_policy_tools && length(local.github_read_tools) == 9
     error_message = "The manifest and Cedar policy tools must match exactly with nine reads."
   }
@@ -221,22 +226,6 @@ run "github_settings_reads_are_repository_scoped" {
   }
 }
 
-run "draft_description_only" {
-  command = plan
-
-  assert {
-    condition = (
-      length(aws_bedrockagentcore_policy.draftpr) == 1 &&
-      aws_bedrockagentcore_policy.draftpr[0].validation_mode == "FAIL_ON_ANY_FINDINGS" &&
-      aws_lambda_function.draftpr.handler == "draftpr.handler" &&
-      local.draftpr_tool.name == "updateDescription" &&
-      toset(keys(local.draftpr_tool.inputSchema.properties)) == toset(["pullNumber", "body"]) &&
-      !contains(local.github_native_tools, "update_pull_request")
-    )
-    error_message = "Only the dedicated guarded description action may be exposed."
-  }
-}
-
 run "github_empty_allowlist_denies_all_reads" {
   command = plan
 
@@ -246,7 +235,7 @@ run "github_empty_allowlist_denies_all_reads" {
   }
 
   assert {
-    condition     = length(aws_bedrockagentcore_policy.github_read) == 0 && length(aws_bedrockagentcore_policy.github_branch_write) == 0 && length(aws_bedrockagentcore_policy.github_create_draft_pr) == 0 && length(aws_bedrockagentcore_policy.draftpr) == 0
+    condition     = length(aws_bedrockagentcore_policy.github_read) == 0 && length(aws_bedrockagentcore_policy.github_branch_write) == 0 && length(aws_bedrockagentcore_policy.github_create_draft_pr) == 0 && length(aws_bedrockagentcore_policy.github_update_description) == 0
     error_message = "An empty repository allowlist must create no GitHub permits."
   }
 }

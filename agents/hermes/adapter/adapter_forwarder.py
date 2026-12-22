@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from typing import Any
 
@@ -12,7 +13,7 @@ from adapter_config import (
     _json_rpc_error,
     _validate_https_endpoint,
 )
-from adapter_tools_list import _ToolsListMixin
+from adapter_tools_list import DESCRIPTION_FIELDS, _ToolsListMixin
 from adapter_transport import HttpsTransport, TokenCache
 
 
@@ -128,6 +129,50 @@ class AgentCoreForwarder(_ToolsListMixin):
                 raise AdapterError("invalid_gateway_response")
             self.protocol_version = version
 
+    def _check_description(self, args: Any) -> None:
+        if (
+            not isinstance(args, dict)
+            or args.keys() != DESCRIPTION_FIELDS.keys()
+            or args["owner"] != "andrewoconnor"
+            or args["repo"] != "oconnordev"
+            or type(args["pullNumber"]) is not int
+            or args["pullNumber"] < 1
+            or not isinstance(args["body"], str)
+        ):
+            raise AdapterError("invalid_description_update")
+        lookup = {k: v for k, v in args.items() if k != "body"}
+        response = self.handle(
+            {
+                "jsonrpc": "2.0",
+                "id": "check-draft",
+                "method": "tools/call",
+                "params": {
+                    "name": "pull_request_read",
+                    "arguments": {**lookup, "method": "get"},
+                },
+            }
+        )
+        try:
+            result = response["result"]
+            pr = result["structuredContent"]
+            if (
+                "error" not in response
+                and response["id"] == "check-draft"
+                and not result.get("isError")
+                and pr["number"] == args["pullNumber"]
+                and pr["state"] == "open"
+                and pr["draft"] is True
+                and pr["merged"] is False
+                and pr["base"]["repo"]["full_name"]
+                == pr["head"]["repo"]["full_name"]
+                == "andrewoconnor/oconnordev"
+                and re.fullmatch(r"hermes/.+", pr["head"]["ref"])
+            ):
+                return
+        except (KeyError, TypeError):
+            pass
+        raise AdapterError("unverified_hermes_draft")
+
     def handle(self, message: Any) -> dict[str, Any] | None:
         if (
             not isinstance(message, dict)
@@ -168,6 +213,8 @@ class AgentCoreForwarder(_ToolsListMixin):
         try:
             if method == "tools/list":
                 return self._tools_list(message)
+            if method == "tools/call" and name == "update_pull_request":
+                self._check_description(params.get("arguments"))
             response, _ = self._send(forwarded, target_headers)
             if response is None or "id" not in message:
                 return None

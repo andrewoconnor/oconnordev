@@ -67,6 +67,17 @@ class GitHubSettingsBoundaryTests(unittest.TestCase):
         template = template.replace("each.key", "tool").replace(
             "aws_bedrockagentcore_gateway.hermes.gateway_arn", "local.test_gateway"
         )
+        update = (
+            re.search(
+                r"statement = <<-CEDAR\n(.*?)\n\s*CEDAR",
+                policies.split('"github_update_description"')[1],
+                re.S,
+            )
+            .group(1)
+            .replace(
+                "aws_bedrockagentcore_gateway.hermes.gateway_arn", "local.test_gateway"
+            )
+        )
         cls.fixture = tempfile.TemporaryDirectory(
             prefix="github-cedar-", dir=os.environ.get("TMPDIR")
         )
@@ -96,10 +107,13 @@ locals {{
 }}
 {locals_block}
 locals {{
-  rendered = {{ for tool in local.github_read_tools : tool => <<-CEDAR
+  rendered = merge({{ for tool in local.github_read_tools : tool => <<-CEDAR
 {template}
 CEDAR
-  }}
+  }}, {{ update_pull_request = <<-CEDAR
+{update}
+CEDAR
+  }})
 }}
 resource "terraform_data" "read_binding" {{
   for_each = (
@@ -152,6 +166,29 @@ resource "terraform_data" "read_binding" {{
                 includes_parents=False,
             )
         return arguments
+
+    def test_description_only_update(self):
+        tool = "update_pull_request"
+        args = self.arguments(tool) | {"pullNumber": 42, "body": "New text"}
+        self.assertTrue(self.decision(tool, args))
+        self.assertFalse(self.decision(tool, args, gateway="other"))
+        self.assertFalse(self.decision(tool, args, wire=False))
+        for field in args:
+            self.assertFalse(
+                self.decision(tool, {k: v for k, v in args.items() if k != field})
+            )
+        for field, value in {
+            "owner": "other",
+            "repo": "openmw-nx2",
+            "title": "x",
+            "base": "other",
+            "state": "closed",
+            "draft": False,
+            "reviewers": [],
+            "maintainer_can_modify": False,
+        }.items():
+            with self.subTest(field=field):
+                self.assertFalse(self.decision(tool, args | {field: value}))
 
     def test_four_native_read_actions_are_allowed(self):
         self.assertTrue(self.rendered.keys() >= TOOLS)
