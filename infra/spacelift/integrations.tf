@@ -25,18 +25,42 @@ resource "spacelift_environment_variable" "general_spacelift_account_id" {
 resource "spacelift_aws_integration_attachment" "accounts" {
   for_each = local.managed_stacks
 
-  integration_id = spacelift_aws_integration.oconnordev.id
+  integration_id = each.key == "drumrollworld" ? spacelift_aws_integration.drumroll_plan.id : spacelift_aws_integration.oconnordev.id
   stack_id       = spacelift_stack.accounts[each.key].id
   read           = true
-  write          = true
+  write          = each.key != "drumrollworld"
+}
+
+locals {
+  drumroll_account = jsondecode(file("${path.module}/../aws/accounts.json"))["PRODUCTION"]
 }
 
 resource "spacelift_aws_integration" "drumroll_plan" {
   name                           = "drumrollworld-plan"
-  role_arn                       = "arn:aws:iam::${jsondecode(file("${path.module}/../aws/accounts.json"))["PRODUCTION"]}:role/spacelift-drumrollworld-plan"
+  role_arn                       = "arn:aws:iam::${local.drumroll_account}:role/spacelift-drumrollworld-plan"
   space_id                       = spacelift_space.oconnordev.id
   generate_credentials_in_worker = false
   autoattach_enabled             = false
+}
+
+resource "spacelift_aws_integration" "drumroll_apply" {
+  name                           = "drumrollworld-apply"
+  role_arn                       = "arn:aws:iam::${local.drumroll_account}:role/spacelift-drumrollworld-apply"
+  space_id                       = spacelift_space.oconnordev.id
+  generate_credentials_in_worker = false
+  autoattach_enabled             = false
+}
+
+data "spacelift_aws_integration_attachment_external_id" "drumroll" {
+  for_each = {
+    read  = spacelift_aws_integration.drumroll_plan.id
+    write = spacelift_aws_integration.drumroll_apply.id
+  }
+
+  integration_id = each.value
+  stack_id       = spacelift_stack.accounts["drumrollworld"].id
+  read           = each.key == "read"
+  write          = each.key == "write"
 }
 
 resource "spacelift_environment_variable" "drumroll_plan_trust" {
@@ -44,7 +68,19 @@ resource "spacelift_environment_variable" "drumroll_plan_trust" {
   name       = "TF_VAR_drumroll_plan_trust"
   write_only = false
   value = jsonencode({
-    account_id     = data.spacelift_account.current.aws_account_id
-    integration_id = spacelift_aws_integration.drumroll_plan.id
+    account_id        = data.spacelift_account.current.aws_account_id
+    read_external_id  = data.spacelift_aws_integration_attachment_external_id.drumroll["read"].external_id
+    write_external_id = data.spacelift_aws_integration_attachment_external_id.drumroll["write"].external_id
   })
+}
+
+resource "spacelift_aws_integration_attachment" "drumroll_apply" {
+  count = var.enable_drumroll_apply ? 1 : 0
+
+  integration_id = spacelift_aws_integration.drumroll_apply.id
+  stack_id       = spacelift_stack.accounts["drumrollworld"].id
+  read           = false
+  write          = true
+
+  depends_on = [spacelift_aws_integration_attachment.accounts["drumrollworld"]]
 }

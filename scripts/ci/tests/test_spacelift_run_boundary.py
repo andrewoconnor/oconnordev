@@ -42,3 +42,54 @@ class RunBoundaryTests(unittest.TestCase):
         for path in ROOT.rglob("*"):
             if path.suffix in {".tf", ".rego"} and ".terraform" not in path.parts:
                 self.assertNotRegex(path.read_text(), r"\ballow_fork\b", str(path))
+
+    def test_drumroll_uses_phase_credentials_directly(self):
+        provider = (ROOT.parent / "aws/drumrollworld/providers.tf").read_text()
+        self.assertNotIn("assume_role", provider)
+        self.assertRegex(
+            provider, r'allowed_account_ids\s*=\s*\[local.accounts\["PRODUCTION"\]\]'
+        )
+
+    def test_drumroll_phase_identity_check(self):
+        source = (ROOT / "stacks.tf").read_text()
+        match = re.search(r"phase => <<-SH\n(.*?)\n *SH", source, re.S)
+        self.assertIsNotNone(match)
+        for phase in ("plan", "apply"):
+            hook = (
+                match[1]
+                .replace("${phase}", phase)
+                .replace("${local.drumroll_account}", "767397796791")
+            )
+            for account, role, ok in (
+                ("767397796791", f"spacelift-drumrollworld-{phase}", True),
+                (
+                    "767397796791",
+                    "spacelift-drumrollworld-apply"
+                    if phase == "plan"
+                    else "spacelift-drumrollworld-plan",
+                    False,
+                ),
+                ("767397796791", "spacelift", False),
+                ("905418422177", f"spacelift-drumrollworld-{phase}", False),
+                ("", "", False),
+            ):
+                with self.subTest(phase=phase, account=account, role=role):
+                    arn = (
+                        f"arn:aws:sts::{account}:assumed-role/{role}/session"
+                        if role
+                        else ""
+                    )
+                    result = subprocess.run(
+                        [
+                            "sh",
+                            "-c",
+                            'aws() { [ -n "$ARN" ] || return 1; echo "$ARN"; }\n'
+                            + hook
+                            + "\necho accepted",
+                        ],
+                        env={"ARN": arn},
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(result.returncode == 0, ok)
+                    self.assertEqual("accepted" in result.stdout, ok)

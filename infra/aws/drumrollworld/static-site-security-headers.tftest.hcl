@@ -18,8 +18,7 @@ mock_provider "aws" {
 }
 
 variables {
-  spacelift_run_id = "offline-delivery-test"
-  dnssec_key_arn   = "arn:aws:kms:us-east-1:767397796791:key/00000000-0000-0000-0000-000000000000"
+  dnssec_key_arn = "arn:aws:kms:us-east-1:767397796791:key/00000000-0000-0000-0000-000000000000"
 }
 
 run "static_security_headers" {
