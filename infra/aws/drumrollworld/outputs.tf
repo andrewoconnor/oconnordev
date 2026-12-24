@@ -4,6 +4,6 @@ output "drumrollworld_site_deploy_role_arn" {
 }
 
 output "drumrollworld_cloudfront_distribution_id" {
-  description = "Existing DrumrollWorld CloudFront distribution ID for deployment invalidations."
+  description = "Drumroll World CloudFront distribution ID for deployment invalidations."
   value       = module.site.distribution_id
 }
