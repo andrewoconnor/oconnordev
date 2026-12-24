@@ -25,19 +25,23 @@ resource "spacelift_environment_variable" "general_spacelift_account_id" {
 resource "spacelift_aws_integration_attachment" "accounts" {
   for_each = local.managed_stacks
 
-  integration_id = each.key == "drumrollworld" ? spacelift_aws_integration.drumroll_plan.id : spacelift_aws_integration.oconnordev.id
+  integration_id = contains(keys(local.phase_sites), each.key) ? local.phase_sites[each.key].planner : spacelift_aws_integration.oconnordev.id
   stack_id       = spacelift_stack.accounts[each.key].id
   read           = true
-  write          = each.key != "drumrollworld"
+  write          = !contains(keys(local.phase_sites), each.key)
 }
 
 locals {
-  drumroll_account = jsondecode(file("${path.module}/../aws/accounts.json"))["PRODUCTION"]
+  phase_sites = {
+    drumrollworld = { slug = "drumrollworld", label = "Drumroll", planner = spacelift_aws_integration.drumroll_plan.id }
+    oconnordev    = { slug = "oconnordev-resume", label = "Resume", planner = spacelift_aws_integration.resume["plan"].id }
+  }
+  site_account = jsondecode(file("${path.module}/../aws/accounts.json"))["PRODUCTION"]
 }
 
 resource "spacelift_aws_integration" "drumroll_plan" {
   name                           = "drumrollworld-plan"
-  role_arn                       = "arn:aws:iam::${local.drumroll_account}:role/spacelift-drumrollworld-plan"
+  role_arn                       = "arn:aws:iam::${local.site_account}:role/spacelift-drumrollworld-plan"
   space_id                       = spacelift_space.oconnordev.id
   generate_credentials_in_worker = false
   autoattach_enabled             = false
@@ -45,7 +49,7 @@ resource "spacelift_aws_integration" "drumroll_plan" {
 
 resource "spacelift_aws_integration" "drumroll_apply" {
   name                           = "drumrollworld-apply"
-  role_arn                       = "arn:aws:iam::${local.drumroll_account}:role/spacelift-drumrollworld-apply"
+  role_arn                       = "arn:aws:iam::${local.site_account}:role/spacelift-drumrollworld-apply"
   space_id                       = spacelift_space.oconnordev.id
   generate_credentials_in_worker = false
   autoattach_enabled             = false
@@ -89,7 +93,7 @@ resource "spacelift_aws_integration" "resume" {
   for_each = toset(["plan", "apply"])
 
   name                           = "oconnordev-resume-${each.key}"
-  role_arn                       = "arn:aws:iam::${jsondecode(file("${path.module}/../aws/accounts.json"))["PRODUCTION"]}:role/spacelift-oconnordev-resume-${each.key}"
+  role_arn                       = "arn:aws:iam::${local.site_account}:role/spacelift-oconnordev-resume-${each.key}"
   space_id                       = spacelift_space.oconnordev.id
   generate_credentials_in_worker = false
   autoattach_enabled             = false
@@ -113,4 +117,15 @@ resource "spacelift_environment_variable" "resume_plan_trust" {
     read_external_id  = data.spacelift_aws_integration_attachment_external_id.resume["plan"].external_id
     write_external_id = data.spacelift_aws_integration_attachment_external_id.resume["apply"].external_id
   })
+}
+
+resource "spacelift_aws_integration_attachment" "resume_apply" {
+  count = var.enable_resume_apply ? 1 : 0
+
+  integration_id = spacelift_aws_integration.resume["apply"].id
+  stack_id       = spacelift_stack.accounts["oconnordev"].id
+  read           = false
+  write          = true
+
+  depends_on = [spacelift_aws_integration_attachment.accounts["oconnordev"]]
 }

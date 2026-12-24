@@ -9,3 +9,9 @@ variable "enable_drumroll_apply" {
   type        = bool
   default     = false
 }
+
+variable "enable_resume_apply" {
+  description = "Attach the resume writer only after a successful tracked refresh with the dedicated reader."
+  type        = bool
+  default     = false
+}
