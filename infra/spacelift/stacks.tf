@@ -7,14 +7,16 @@ locals {
     esac
   SH
 
-  drumroll_identity = {
-    for phase in ["plan", "apply"] : phase => <<-SH
-      caller=$(aws sts get-caller-identity --region us-east-1 --query Arn --output text) || exit 1
-      case "$caller" in
-        arn:aws:sts::${local.drumroll_account}:assumed-role/spacelift-drumrollworld-${phase}/?*) echo "Verified Drumroll ${phase} identity" ;;
-        *) echo "Unexpected Drumroll ${phase} identity" >&2; exit 1 ;;
-      esac
-    SH
+  site_identity = {
+    for key, site in local.phase_sites : key => {
+      for phase in ["plan", "apply"] : phase => <<-SH
+        caller=$(aws sts get-caller-identity --region us-east-1 --query Arn --output text) || exit 1
+        case "$caller" in
+          arn:aws:sts::${local.site_account}:assumed-role/spacelift-${site.slug}-${phase}/?*) echo "Verified ${site.label} ${phase} identity" ;;
+          *) echo "Unexpected ${site.label} ${phase} identity" >&2; exit 1 ;;
+        esac
+      SH
+    }
   }
 }
 
@@ -34,14 +36,14 @@ resource "spacelift_stack" "accounts" {
   protect_from_deletion = true
   allow_run_promotion   = false
   before_init           = [chomp(each.key == "drumrollworld" ? local.drumroll_init : local.trusted_init)]
-  before_plan           = each.key == "drumrollworld" ? [chomp(local.drumroll_identity.plan)] : []
-  before_apply          = each.key == "drumrollworld" ? [chomp(local.trusted_init), chomp(local.drumroll_identity.apply)] : []
+  before_plan           = contains(keys(local.site_identity), each.key) ? [chomp(local.site_identity[each.key].plan)] : []
+  before_apply          = contains(keys(local.site_identity), each.key) ? [chomp(local.trusted_init), chomp(local.site_identity[each.key].apply)] : []
   labels                = ["managed", "depends-on:${spacelift_stack.oconnordev.id}", "feature:ignore_runtime_config"]
 
   terraform_workflow_tool         = "OPEN_TOFU"
   terraform_version               = local.tofu_version
   terraform_smart_sanitization    = true
-  terraform_external_state_access = each.key == "drumrollworld" ? false : null
+  terraform_external_state_access = contains(keys(local.site_identity), each.key) ? false : null
 }
 
 resource "spacelift_stack" "github_repository_config" {

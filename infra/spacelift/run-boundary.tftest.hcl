@@ -45,26 +45,26 @@ run "drumroll_previews_keep_tracked_applies" {
       !spacelift_stack.accounts["drumrollworld"].terraform_external_state_access &&
       contains(spacelift_stack.accounts["drumrollworld"].labels, "feature:ignore_runtime_config") &&
       spacelift_stack.accounts["drumrollworld"].before_init == tolist([chomp(local.drumroll_init)]) &&
-      spacelift_stack.accounts["drumrollworld"].before_apply == tolist([chomp(local.trusted_init), chomp(local.drumroll_identity.apply)])
+      spacelift_stack.accounts["drumrollworld"].before_apply == tolist([chomp(local.trusted_init), chomp(local.site_identity["drumrollworld"].apply)])
     )
     error_message = "Only Drumroll can preview; keep state private and require tracked master and the writer before apply."
   }
 }
 
-run "only_drumroll_leaves_the_shared_integration" {
+run "only_sites_leave_the_shared_integration" {
   command = plan
 
   assert {
-    condition     = length(spacelift_aws_integration_attachment.drumroll_apply) == 0
+    condition     = length(spacelift_aws_integration_attachment.drumroll_apply) == 0 && length(spacelift_aws_integration_attachment.resume_apply) == 0
     error_message = "Do not attach a writer before its trust is provisioned."
   }
 
   assert {
     condition = alltrue([
       for key, attachment in spacelift_aws_integration_attachment.accounts :
-      attachment.read && attachment.write == (key != "drumrollworld")
+      attachment.read && attachment.write == !contains(["drumrollworld", "oconnordev"], key)
     ])
-    error_message = "Drumroll must have a read-only planner and other stacks must retain both phases."
+    error_message = "Both sites must have read-only planners and other stacks must retain both phases."
   }
 }
 
@@ -105,21 +105,37 @@ run "drumroll_phase_credentials" {
       spacelift_aws_integration_attachment.drumroll_apply[0].stack_id == spacelift_stack.accounts["drumrollworld"].id &&
       !spacelift_aws_integration_attachment.drumroll_apply[0].read && spacelift_aws_integration_attachment.drumroll_apply[0].write &&
       !spacelift_aws_integration.drumroll_apply.autoattach_enabled &&
-      spacelift_stack.accounts["drumrollworld"].before_plan == tolist([chomp(local.drumroll_identity.plan)]) &&
+      length(spacelift_aws_integration_attachment.resume_apply) == 0 &&
+      strcontains(spacelift_stack.accounts["drumrollworld"].before_plan[0], "spacelift-drumrollworld-plan/?*") &&
+      strcontains(spacelift_stack.accounts["drumrollworld"].before_apply[1], "spacelift-drumrollworld-apply/?*") &&
+      spacelift_stack.accounts["drumrollworld"].before_plan == tolist([chomp(local.site_identity["drumrollworld"].plan)]) &&
       spacelift_stack.accounts["drumrollworld"].before_init == tolist([chomp(local.drumroll_init)]) &&
-      spacelift_stack.accounts["drumrollworld"].before_apply == tolist([chomp(local.trusted_init), chomp(local.drumroll_identity.apply)]) &&
+      spacelift_stack.accounts["drumrollworld"].before_apply == tolist([chomp(local.trusted_init), chomp(local.site_identity["drumrollworld"].apply)]) &&
       data.spacelift_aws_integration_attachment_external_id.drumroll["read"].read &&
       !data.spacelift_aws_integration_attachment_external_id.drumroll["read"].write &&
       !data.spacelift_aws_integration_attachment_external_id.drumroll["write"].read &&
       data.spacelift_aws_integration_attachment_external_id.drumroll["write"].write &&
-      alltrue([for key, attachment in spacelift_aws_integration_attachment.accounts : attachment.integration_id == "shared" if key != "drumrollworld"])
+      alltrue([for key, attachment in spacelift_aws_integration_attachment.accounts : attachment.integration_id == "shared" if !contains(["drumrollworld", "oconnordev"], key)])
     )
     error_message = "Use dedicated, mutually exclusive Drumroll attachments only on the site stack."
   }
 }
 
-run "stage_resume_without_switching_credentials" {
+run "resume_phase_credentials" {
   command = apply
+
+  variables {
+    enable_resume_apply = true
+  }
+
+  override_resource {
+    target = spacelift_aws_integration.resume["plan"]
+    values = { id = "resume-plan" }
+  }
+  override_resource {
+    target = spacelift_aws_integration.resume["apply"]
+    values = { id = "resume-apply" }
+  }
 
   override_data {
     target = data.spacelift_aws_integration_attachment_external_id.resume["plan"]
@@ -152,9 +168,38 @@ run "stage_resume_without_switching_credentials" {
         read_external_id  = "native-resume-read"
         write_external_id = "native-resume-write"
       } &&
-      spacelift_aws_integration_attachment.accounts["oconnordev"].integration_id == spacelift_aws_integration.oconnordev.id &&
+      spacelift_aws_integration_attachment.accounts["oconnordev"].integration_id == "resume-plan" &&
+      spacelift_aws_integration_attachment.accounts["oconnordev"].stack_id == spacelift_stack.accounts["oconnordev"].id &&
+      spacelift_aws_integration_attachment.resume_apply[0].integration_id == "resume-apply" &&
+      spacelift_aws_integration_attachment.resume_apply[0].stack_id == spacelift_stack.accounts["oconnordev"].id &&
+      !spacelift_aws_integration_attachment.resume_apply[0].read && spacelift_aws_integration_attachment.resume_apply[0].write &&
+      length(spacelift_aws_integration_attachment.drumroll_apply) == 0 &&
+      !spacelift_stack.accounts["oconnordev"].terraform_external_state_access &&
+      spacelift_stack.accounts["oconnordev"].before_plan == tolist([chomp(local.site_identity["oconnordev"].plan)]) &&
+      spacelift_stack.accounts["oconnordev"].before_apply == tolist([chomp(local.trusted_init), chomp(local.site_identity["oconnordev"].apply)]) &&
+      strcontains(spacelift_stack.accounts["oconnordev"].before_plan[0], "arn:aws:sts::767397796791:assumed-role/spacelift-oconnordev-resume-plan/?*") &&
+      strcontains(spacelift_stack.accounts["oconnordev"].before_apply[1], "arn:aws:sts::767397796791:assumed-role/spacelift-oconnordev-resume-apply/?*") &&
       spacelift_stack.accounts["oconnordev"].before_init == tolist([chomp(local.trusted_init)])
     )
-    error_message = "Pass both complete IDs to PRODUCTION without changing the resume attachment or guard."
+    error_message = "Require dedicated resume credentials and tracked master in both phases."
+  }
+}
+
+run "site_writers_stay_separate" {
+  command = apply
+
+  variables {
+    enable_drumroll_apply = true
+    enable_resume_apply   = true
+  }
+
+  assert {
+    condition = (
+      spacelift_aws_integration_attachment.resume_apply[0].stack_id == spacelift_stack.accounts["oconnordev"].id &&
+      spacelift_aws_integration_attachment.resume_apply[0].integration_id == spacelift_aws_integration.resume["apply"].id &&
+      spacelift_aws_integration_attachment.drumroll_apply[0].stack_id == spacelift_stack.accounts["drumrollworld"].id &&
+      spacelift_aws_integration_attachment.drumroll_apply[0].integration_id == spacelift_aws_integration.drumroll_apply.id
+    )
+    error_message = "Each writer must stay on its own site when both are enabled."
   }
 }

@@ -10,17 +10,23 @@ All stacks ignore repository runtime configuration and disable run promotion and
 
 The guard also rejects `TASK`, `TESTING`, `PARSE` and `DESTROY`, even on `master`. This does not prevent a tracked apply from deleting resources. For an intentional teardown, the owner must review and apply a temporary exception allowing `DESTROY` on `master` only for the target stack, then restore the guard if the stack remains. Stack deletion protection is separate.
 
-### Resume credential staging
+### Resume phase credentials
 
-`oconnordev-resume` uses the shared AWS integration with tracked `master` only. The separate plan and apply integrations are unattached. PRODUCTION builds their trust from `TF_VAR_resume_plan_trust`. The reader can list the shared zone’s records and site bucket keys, not read object bodies. The writer can update site delivery, monitoring, bucket tags and only apex/www A and AAAA records by `UPSERT`, which can recreate a missing record. Neither role manages the shared certificate, DNSSEC, mail or MCP records.
+`oconnordev-resume` requires tracked `master` and direct PRODUCTION credentials. The stack verifies the reader before plan and checks tracked `master` and the writer before apply. The reader can list the shared zone’s records and site bucket keys, not read object bodies. The writer can update site delivery, monitoring, bucket tags and only apex/www A and AAAA records by `UPSERT`, which can recreate a missing record. Neither role manages the shared certificate, DNSSEC, mail or MCP records.
 
-To provision the roles, apply the tracked `oconnordev` change first. Verify both native phase IDs for `oconnordev-resume`, then review a fresh `oconnordev-production` run for just the two roles and inline policies. Discard plans prepared before the trust input was set. Do not attach credentials or open previews during staging.
+To suspend writes, set `TF_VAR_enable_resume_apply=false` on `oconnordev` and apply the reviewed detachment. Discard stale runs after changing access. Do not restore the shared administrator chain.
+
+#### Resume cutover
+
+1. Leave `TF_VAR_enable_resume_apply` unset or false on `oconnordev`. Keep `TF_VAR_enable_drumroll_apply=true`. Apply the reviewed controller change replacing only the resume attachment and configuring the resume hooks. Replacement can temporarily leave the stack without credentials.
+2. Discard concurrent resume runs. Start a fresh tracked `oconnordev-resume` run on the merged revision. Require `Verified Resume plan identity` and no changes before enabling the writer.
+3. Set `TF_VAR_enable_resume_apply=true` on `oconnordev` and keep it set. Apply a fresh controller plan adding only the resume writer attachment. Force apply **This run only** on `oconnordev-resume` after reviewing a zero-change plan. Verify both identity messages and zero changes.
 
 ### Drumroll World phase credentials
 
 `drumrollworld` also accepts `PROPOSED` runs on non-`master` branches. A same-repository push can start a preview before a PR opens. Preview code can read the site's own state, dependency inputs and temporary planning credentials. Keep secrets, Spacelift role bindings and external state access off this stack.
 
-The AWS provider accepts only PRODUCTION. The stack checks the read-only STS identity before planning. Applies require a manually approved tracked `master` run and the separate writer identity. Each role trusts only its own native attachment's external ID. Other AWS stacks keep their shared integration.
+The AWS provider accepts only PRODUCTION. The stack checks the read-only STS identity before planning. Applies require a manually approved tracked `master` run and the separate writer identity. Each role trusts only its own native attachment's external ID. AWS stacks other than the two sites keep their shared integration.
 
 The writer can update the existing CloudFront configuration, site alarm, health check and bucket tags. Route 53 record changes allow only `UPSERT` of apex and www A/AAAA records. `UPSERT` can recreate a missing record but cannot explicitly delete one. IAM, DNSSEC, certificate changes, resource replacements, bucket security and object writes require separate review. Check the exact resource IDs in `infra/aws/production/drumroll-plan.tf` against site state before changing a resource identity.
 

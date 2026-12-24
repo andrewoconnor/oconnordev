@@ -1,4 +1,3 @@
-variable "spacelift_run_id" { type = string }
 variable "site_zone_id" {
   description = "Existing oconnor.dev hosted zone, still owned by production and shared with the Hermes endpoint."
   type        = string
