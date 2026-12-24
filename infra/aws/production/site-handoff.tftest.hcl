@@ -197,3 +197,130 @@ run "reject_shared_integration" {
 
   expect_failures = [var.drumroll_plan_trust]
 }
+
+run "resume_roles_require_native_trust" {
+  command = plan
+  assert {
+    condition     = length(aws_iam_role.resume) == 0 && length(aws_iam_role_policy.resume) == 0
+    error_message = "No resume credentials before the controller supplies trust."
+  }
+}
+
+run "resume_phase_boundaries" {
+  command = plan
+  variables {
+    resume_plan_trust = {
+      account_id        = "324880187172"
+      read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-resume@read"
+      write_external_id = "andrewoconnor@01BBBBBBBBBBBBBBBBBBBBBBBB@oconnordev-resume@write"
+    }
+  }
+
+  assert {
+    condition = alltrue([
+      for phase, id in { plan = var.resume_plan_trust.read_external_id, apply = var.resume_plan_trust.write_external_id } :
+      aws_iam_role.resume[phase].name == "spacelift-oconnordev-resume-${phase}" &&
+      aws_iam_role_policy.resume[phase].role == aws_iam_role.resume[phase].name &&
+      jsondecode(aws_iam_role.resume[phase].assume_role_policy).Statement == [{
+        Effect    = "Allow"
+        Principal = { AWS = "arn:aws:iam::324880187172:root" }
+        Action    = "sts:AssumeRole"
+        Condition = { StringEquals = { "sts:ExternalId" = id } }
+      }]
+    ])
+    error_message = "Only the exact native attachment for this stack and phase can assume each role."
+  }
+
+  assert {
+    condition = alltrue([
+      for s in jsondecode(aws_iam_role_policy.resume["plan"].policy).Statement :
+      s.Effect == "Allow" && alltrue([for action in s.Action :
+        can(regex("^(cloudfront|cloudwatch|iam|route53|s3):(Get|List|Describe)[A-Za-z0-9]+$", action)) &&
+        !startswith(action, "s3:GetObject") && action != "route53:GetDNSSEC"
+        ]) && alltrue([for arn in flatten([s.Resource]) : contains([
+          "arn:aws:cloudfront::767397796791:distribution/E2YPD9UPXXK53Y",
+          "arn:aws:cloudfront::767397796791:origin-access-control/EVAK2TKU1DBHN",
+          "arn:aws:cloudfront::767397796791:response-headers-policy/dadeb972-fc31-40ca-bd9b-a387055d09ae",
+          "arn:aws:cloudwatch:us-east-1:767397796791:alarm:oconnordev-site-unhealthy",
+          "arn:aws:route53:::healthcheck/41a21898-52ad-5102-09c6-fa9381f3f54b",
+          "arn:aws:route53:::hostedzone/Z02434432RXWI3WCMIEA2",
+          "arn:aws:s3:::oconnordev-web",
+          "arn:aws:iam::767397796791:role/oconnordev-site-deploy",
+      ], arn)])
+    ])
+    error_message = "Only site metadata reads, never object contents, certificate access, role chaining or writes."
+  }
+
+  assert {
+    condition = jsondecode(aws_iam_role_policy.resume["apply"].policy).Statement == concat(
+      jsondecode(aws_iam_role_policy.resume["plan"].policy).Statement,
+      [
+        {
+          Effect = "Allow"
+          Action = [
+            "cloudfront:UpdateDistribution", "cloudfront:UpdateOriginAccessControl", "cloudfront:UpdateResponseHeadersPolicy",
+            "cloudwatch:PutMetricAlarm", "route53:UpdateHealthCheck",
+          ]
+          Resource = [
+            "arn:aws:cloudfront::767397796791:distribution/E2YPD9UPXXK53Y",
+            "arn:aws:cloudfront::767397796791:origin-access-control/EVAK2TKU1DBHN",
+            "arn:aws:cloudfront::767397796791:response-headers-policy/dadeb972-fc31-40ca-bd9b-a387055d09ae",
+            "arn:aws:cloudwatch:us-east-1:767397796791:alarm:oconnordev-site-unhealthy",
+            "arn:aws:route53:::healthcheck/41a21898-52ad-5102-09c6-fa9381f3f54b",
+          ]
+        },
+        {
+          Effect   = "Allow"
+          Action   = ["route53:ChangeResourceRecordSets"]
+          Resource = "arn:aws:route53:::hostedzone/Z02434432RXWI3WCMIEA2"
+          Condition = {
+            "ForAllValues:StringEquals" = {
+              "route53:ChangeResourceRecordSetsActions"               = ["UPSERT"]
+              "route53:ChangeResourceRecordSetsNormalizedRecordNames" = ["oconnor.dev", "www.oconnor.dev"]
+              "route53:ChangeResourceRecordSetsRecordTypes"           = ["A", "AAAA"]
+            }
+          }
+        },
+        { Effect = "Allow", Action = ["route53:GetChange"], Resource = "arn:aws:route53:::change/*" },
+        { Effect = "Allow", Action = ["s3:PutBucketTagging", "s3:TagResource", "s3:UntagResource"], Resource = "arn:aws:s3:::oconnordev-web" },
+      ]
+    )
+    error_message = "Restrict updates to this site and keep MCP and mail records outside DNS write access."
+  }
+}
+
+run "reject_resume_controller_slug" {
+  command = plan
+  variables {
+    resume_plan_trust = {
+      account_id        = "324880187172"
+      read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-resume@read"
+      write_external_id = "andrewoconnor@01BBBBBBBBBBBBBBBBBBBBBBBB@oconnordev@write"
+    }
+  }
+  expect_failures = [var.resume_plan_trust]
+}
+
+run "reject_resume_wrong_phase" {
+  command = plan
+  variables {
+    resume_plan_trust = {
+      account_id        = "324880187172"
+      read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-resume@write"
+      write_external_id = "andrewoconnor@01BBBBBBBBBBBBBBBBBBBBBBBB@oconnordev-resume@write"
+    }
+  }
+  expect_failures = [var.resume_plan_trust]
+}
+
+run "reject_resume_same_integration" {
+  command = plan
+  variables {
+    resume_plan_trust = {
+      account_id        = "324880187172"
+      read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-resume@read"
+      write_external_id = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-resume@write"
+    }
+  }
+  expect_failures = [var.resume_plan_trust]
+}

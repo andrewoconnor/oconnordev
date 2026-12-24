@@ -117,3 +117,44 @@ run "drumroll_phase_credentials" {
     error_message = "Use dedicated, mutually exclusive Drumroll attachments only on the site stack."
   }
 }
+
+run "stage_resume_without_switching_credentials" {
+  command = apply
+
+  override_data {
+    target = data.spacelift_aws_integration_attachment_external_id.resume["plan"]
+    values = { external_id = "native-resume-read" }
+  }
+  override_data {
+    target = data.spacelift_aws_integration_attachment_external_id.resume["apply"]
+    values = { external_id = "native-resume-write" }
+  }
+
+  assert {
+    condition = alltrue([
+      for phase in ["plan", "apply"] :
+      !spacelift_aws_integration.resume[phase].autoattach_enabled &&
+      spacelift_aws_integration.resume[phase].role_arn == "arn:aws:iam::767397796791:role/spacelift-oconnordev-resume-${phase}" &&
+      data.spacelift_aws_integration_attachment_external_id.resume[phase].integration_id == spacelift_aws_integration.resume[phase].id &&
+      data.spacelift_aws_integration_attachment_external_id.resume[phase].stack_id == spacelift_stack.accounts["oconnordev"].id &&
+      data.spacelift_aws_integration_attachment_external_id.resume[phase].read == (phase == "plan") &&
+      data.spacelift_aws_integration_attachment_external_id.resume[phase].write == (phase == "apply")
+    ])
+    error_message = "Derive distinct native phase IDs for the actual resume stack, without autoattachment."
+  }
+
+  assert {
+    condition = (
+      spacelift_environment_variable.resume_plan_trust.stack_id == spacelift_stack.accounts["production"].id &&
+      spacelift_environment_variable.resume_plan_trust.name == "TF_VAR_resume_plan_trust" &&
+      jsondecode(spacelift_environment_variable.resume_plan_trust.value) == {
+        account_id        = data.spacelift_account.current.aws_account_id
+        read_external_id  = "native-resume-read"
+        write_external_id = "native-resume-write"
+      } &&
+      spacelift_aws_integration_attachment.accounts["oconnordev"].integration_id == spacelift_aws_integration.oconnordev.id &&
+      spacelift_stack.accounts["oconnordev"].before_init == tolist([chomp(local.trusted_init)])
+    )
+    error_message = "Pass both complete IDs to PRODUCTION without changing the resume attachment or guard."
+  }
+}
