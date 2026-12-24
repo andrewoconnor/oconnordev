@@ -24,13 +24,30 @@ run "privileged_stacks_require_tracked_master" {
           spacelift_stack.github_repository_config[0],
           spacelift_stack.gcp_google_auth,
         ],
-        values(spacelift_stack.accounts)
+        [for key, stack in spacelift_stack.accounts : stack if key != "drumrollworld"]
         ) : (
         stack.branch == "master" && !stack.autodeploy && !stack.allow_run_promotion &&
         contains(stack.labels, "feature:ignore_runtime_config") && stack.before_init == tolist([chomp(local.trusted_init)])
       )
     ])
     error_message = "Privileged stacks must enforce the master gate outside the checkout."
+  }
+}
+
+run "drumroll_previews_keep_tracked_applies" {
+  command = plan
+
+  assert {
+    condition = (
+      spacelift_stack.accounts["drumrollworld"].branch == "master" &&
+      !spacelift_stack.accounts["drumrollworld"].autodeploy &&
+      !spacelift_stack.accounts["drumrollworld"].allow_run_promotion &&
+      !spacelift_stack.accounts["drumrollworld"].terraform_external_state_access &&
+      contains(spacelift_stack.accounts["drumrollworld"].labels, "feature:ignore_runtime_config") &&
+      spacelift_stack.accounts["drumrollworld"].before_init == tolist([chomp(local.drumroll_init)]) &&
+      spacelift_stack.accounts["drumrollworld"].before_apply == tolist([chomp(local.trusted_init), chomp(local.drumroll_identity.apply)])
+    )
+    error_message = "Only Drumroll can preview; keep state private and require tracked master and the writer before apply."
   }
 }
 
@@ -89,7 +106,8 @@ run "drumroll_phase_credentials" {
       !spacelift_aws_integration_attachment.drumroll_apply[0].read && spacelift_aws_integration_attachment.drumroll_apply[0].write &&
       !spacelift_aws_integration.drumroll_apply.autoattach_enabled &&
       spacelift_stack.accounts["drumrollworld"].before_plan == tolist([chomp(local.drumroll_identity.plan)]) &&
-      spacelift_stack.accounts["drumrollworld"].before_apply == tolist([chomp(local.drumroll_identity.apply)]) &&
+      spacelift_stack.accounts["drumrollworld"].before_init == tolist([chomp(local.drumroll_init)]) &&
+      spacelift_stack.accounts["drumrollworld"].before_apply == tolist([chomp(local.trusted_init), chomp(local.drumroll_identity.apply)]) &&
       data.spacelift_aws_integration_attachment_external_id.drumroll["read"].read &&
       !data.spacelift_aws_integration_attachment_external_id.drumroll["read"].write &&
       !data.spacelift_aws_integration_attachment_external_id.drumroll["write"].read &&
