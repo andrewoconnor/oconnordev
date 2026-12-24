@@ -1,4 +1,12 @@
 locals {
+  drumroll_init = <<-SH
+    case "$TF_VAR_spacelift_run_type" in
+      TRACKED) [ "$TF_VAR_spacelift_commit_branch" = master ] || exit 1 ;;
+      PROPOSED) [ -n "$TF_VAR_spacelift_commit_branch" ] && [ "$TF_VAR_spacelift_commit_branch" != master ] || exit 1 ;;
+      *) echo 'Drumroll requires a branch preview or a tracked run on master.' >&2; exit 1 ;;
+    esac
+  SH
+
   drumroll_identity = {
     for phase in ["plan", "apply"] : phase => <<-SH
       caller=$(aws sts get-caller-identity --region us-east-1 --query Arn --output text) || exit 1
@@ -25,14 +33,15 @@ resource "spacelift_stack" "accounts" {
   autodeploy            = false
   protect_from_deletion = true
   allow_run_promotion   = false
-  before_init           = [chomp(local.trusted_init)]
+  before_init           = [chomp(each.key == "drumrollworld" ? local.drumroll_init : local.trusted_init)]
   before_plan           = each.key == "drumrollworld" ? [chomp(local.drumroll_identity.plan)] : []
-  before_apply          = each.key == "drumrollworld" ? [chomp(local.drumroll_identity.apply)] : []
+  before_apply          = each.key == "drumrollworld" ? [chomp(local.trusted_init), chomp(local.drumroll_identity.apply)] : []
   labels                = ["managed", "depends-on:${spacelift_stack.oconnordev.id}", "feature:ignore_runtime_config"]
 
-  terraform_workflow_tool      = "OPEN_TOFU"
-  terraform_version            = local.tofu_version
-  terraform_smart_sanitization = true
+  terraform_workflow_tool         = "OPEN_TOFU"
+  terraform_version               = local.tofu_version
+  terraform_smart_sanitization    = true
+  terraform_external_state_access = each.key == "drumrollworld" ? false : null
 }
 
 resource "spacelift_stack" "github_repository_config" {
