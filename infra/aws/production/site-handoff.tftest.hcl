@@ -69,7 +69,7 @@ run "no_plan_trust_without_integration" {
   command = plan
 
   assert {
-    condition     = length(aws_iam_role.drumroll_plan) == 0
+    condition     = length(aws_iam_role.drumroll_plan) == 0 && length(aws_iam_role.drumroll_apply) == 0
     error_message = "No role may exist before Spacelift supplies the pilot integration."
   }
 }
@@ -79,15 +79,16 @@ run "drumroll_plan_is_read_only" {
 
   variables {
     drumroll_plan_trust = {
-      account_id     = "123456789012"
-      integration_id = "01AAAAAAAAAAAAAAAAAAAAAAAA"
+      account_id        = "324880187172"
+      read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@drumrollworld@read"
+      write_external_id = "andrewoconnor@01BBBBBBBBBBBBBBBBBBBBBBBB@drumrollworld@write"
     }
   }
 
   assert {
     condition = (
       jsondecode(aws_iam_role.drumroll_plan[0].assume_role_policy).Statement[0].Condition.StringEquals["sts:ExternalId"] == "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@drumrollworld@read" &&
-      jsondecode(aws_iam_role.drumroll_plan[0].assume_role_policy).Statement[0].Principal.AWS == "arn:aws:iam::123456789012:root"
+      jsondecode(aws_iam_role.drumroll_plan[0].assume_role_policy).Statement[0].Principal.AWS == "arn:aws:iam::324880187172:root"
     )
     error_message = "Only the pilot's native read attachment may assume this role."
   }
@@ -101,13 +102,97 @@ run "drumroll_plan_is_read_only" {
     ])
     error_message = "Only explicit metadata reads are allowed; no role chaining, object contents or writes."
   }
+
+  assert {
+    condition = (
+      jsondecode(aws_iam_role.drumroll_apply[0].assume_role_policy).Statement[0].Condition.StringEquals["sts:ExternalId"] == var.drumroll_plan_trust.write_external_id &&
+      jsondecode(aws_iam_role.drumroll_apply[0].assume_role_policy).Statement[0].Principal.AWS == "arn:aws:iam::324880187172:root" &&
+      contains(flatten([for s in jsondecode(aws_iam_role_policy.drumroll_plan[0].policy).Statement : s.Action]), "s3:GetAccelerateConfiguration")
+    )
+    error_message = "Require the exact write attachment and complete S3 refresh access."
+  }
+
+  assert {
+    condition = (
+      toset(flatten([for statement in jsondecode(aws_iam_role_policy.drumroll_apply[0].policy).Statement : statement.Action])) == setunion(
+        toset(flatten([for statement in local.drumroll_reads : statement.Action])),
+        toset([
+          "cloudfront:UpdateDistribution", "cloudfront:UpdateOriginAccessControl", "cloudfront:UpdateResponseHeadersPolicy",
+          "cloudwatch:PutMetricAlarm", "route53:UpdateHealthCheck", "route53:ChangeResourceRecordSets", "route53:GetChange",
+          "s3:PutBucketTagging", "s3:TagResource", "s3:UntagResource",
+        ])
+        ) && alltrue([
+          for statement in jsondecode(aws_iam_role_policy.drumroll_apply[0].policy).Statement :
+          alltrue([for resource in flatten([statement.Resource]) : !strcontains(resource, "*") || resource == "arn:aws:route53:::change/*"])
+      ])
+    )
+    error_message = "Limit the writer to site reads and explicit updates. Only generated Route 53 change IDs may use a wildcard."
+  }
+
+  assert {
+    condition = alltrue([
+      for statement in jsondecode(aws_iam_role_policy.drumroll_apply[0].policy).Statement :
+      statement.Resource == local.drumroll_zone && try(statement.Condition["ForAllValues:StringEquals"] == {
+        "route53:ChangeResourceRecordSetsActions"               = ["UPSERT"]
+        "route53:ChangeResourceRecordSetsNormalizedRecordNames" = ["drumroll.world", "www.drumroll.world"]
+        "route53:ChangeResourceRecordSetsRecordTypes"           = ["A", "AAAA"]
+      }, false) if contains(statement.Action, "route53:ChangeResourceRecordSets")
+    ])
+    error_message = "Only UPSERT of the apex and www A/AAAA records is allowed."
+  }
 }
 
 run "reject_wildcard_integration" {
   command = plan
 
   variables {
-    drumroll_plan_trust = { account_id = "123456789012", integration_id = "*" }
+    drumroll_plan_trust = {
+      account_id        = "324880187172"
+      read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@drumrollworld@read"
+      write_external_id = "andrewoconnor@*@drumrollworld@write"
+    }
+  }
+
+  expect_failures = [var.drumroll_plan_trust]
+}
+
+run "reject_incorrect_phase" {
+  command = plan
+
+  variables {
+    drumroll_plan_trust = {
+      account_id        = "324880187172"
+      read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@drumrollworld@read"
+      write_external_id = "andrewoconnor@01BBBBBBBBBBBBBBBBBBBBBBBB@drumrollworld@read"
+    }
+  }
+
+  expect_failures = [var.drumroll_plan_trust]
+}
+
+run "reject_other_stack" {
+  command = plan
+
+  variables {
+    drumroll_plan_trust = {
+      account_id        = "324880187172"
+      read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@drumrollworld@read"
+      write_external_id = "andrewoconnor@01BBBBBBBBBBBBBBBBBBBBBBBB@oconnordev@write"
+    }
+  }
+
+  expect_failures = [var.drumroll_plan_trust]
+}
+
+run "reject_shared_integration" {
+  command = plan
+
+  variables {
+    drumroll_plan_trust = {
+      account_id        = "324880187172"
+      read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@drumrollworld@read"
+      write_external_id = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@drumrollworld@write"
+    }
   }
 
   expect_failures = [var.drumroll_plan_trust]

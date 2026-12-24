@@ -1,3 +1,15 @@
+locals {
+  drumroll_identity = {
+    for phase in ["plan", "apply"] : phase => <<-SH
+      caller=$(aws sts get-caller-identity --region us-east-1 --query Arn --output text) || exit 1
+      case "$caller" in
+        arn:aws:sts::${local.drumroll_account}:assumed-role/spacelift-drumrollworld-${phase}/?*) echo "Verified Drumroll ${phase} identity" ;;
+        *) echo "Unexpected Drumroll ${phase} identity" >&2; exit 1 ;;
+      esac
+    SH
+  }
+}
+
 resource "spacelift_stack" "accounts" {
   for_each = local.managed_stacks
 
@@ -14,6 +26,8 @@ resource "spacelift_stack" "accounts" {
   protect_from_deletion = true
   allow_run_promotion   = false
   before_init           = [chomp(local.trusted_init)]
+  before_plan           = each.key == "drumrollworld" ? [chomp(local.drumroll_identity.plan)] : []
+  before_apply          = each.key == "drumrollworld" ? [chomp(local.drumroll_identity.apply)] : []
   labels                = ["managed", "depends-on:${spacelift_stack.oconnordev.id}", "feature:ignore_runtime_config"]
 
   terraform_workflow_tool      = "OPEN_TOFU"

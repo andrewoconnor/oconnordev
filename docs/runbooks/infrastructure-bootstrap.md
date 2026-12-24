@@ -10,16 +10,24 @@ The administrative, GitHub App, GCP and AWS stacks ignore repository runtime con
 
 The guard also rejects `TASK`, `TESTING`, `PARSE` and `DESTROY`, even on `master`. This does not prevent a tracked apply from deleting resources. For an intentional teardown, the owner must review and apply a temporary exception allowing `DESTROY` on `master` only for the target stack, then restore the guard if the stack remains. Stack deletion protection is separate.
 
-### Guard rollout and Drumroll World pilot
+### Drumroll World phase credentials
 
-1. Apply `oconnordev` from reviewed `master`. Discard queued or unconfirmed runs prepared before the guard. Confirm all nine stacks have the hook, `feature:ignore_runtime_config`, no run promotion and manual apply.
-2. Confirm a feature branch run stops at the guard before `tofu init` and a fresh tracked `master` run reaches planning. If the administrative stack blocks a legitimate run, inspect the computed run type and commit branch. The owner can correct the hook in stack settings before retrying reviewed `master`.
-3. Check `TF_VAR_drumroll_plan_trust` is present on `oconnordev-production` before starting a fresh tracked plan. Expect the pilot IAM role and inline policy. Verify the Spacelift service account and compare the entire external ID with `spacelift_aws_integration_attachment_external_id` for the read-only attachment (`read = true`, `write = false`). The `drumrollworld` segment must match the target stack slug, not the integration name.
-4. Keep the guard in place. The pilot integration is unattached. Before testing the split, replace the `assume_role` block in `infra/aws/drumrollworld/providers.tf` with direct, phase-specific credentials for PRODUCTION. Do not grant the plan role `sts:AssumeRole` into `role/spacelift` (administrator). Verify read-only refresh and the separate apply identity on tracked `master` before allowing previews.
+The `drumrollworld` provider accepts only PRODUCTION. The stack checks the STS caller before plan and apply. Each integration trusts only its own `drumrollworld` external ID. Other AWS stacks keep their shared integration. Keep the tracked-`master` guard and manual approval enabled.
+
+The writer can update the existing CloudFront configuration, site alarm, health check and bucket tags. Route 53 record changes allow only `UPSERT` of apex and www A/AAAA records. `UPSERT` can recreate a missing record but cannot explicitly delete one. IAM, DNSSEC, certificate changes, resource replacements, bucket security and object writes require separate review. Check the exact resource IDs in `infra/aws/production/drumroll-plan.tf` against site state before changing a resource identity.
+
+#### Owner cutover
+
+1. Discard stale queued or unconfirmed runs. Confirm the existing `spacelift-drumrollworld-plan` role trusts the native read attachment. Apply `oconnordev` with `TF_VAR_enable_drumroll_apply` unset or false. Expect only the Drumroll attachment to be replaced: shared access is removed before the reader attaches. The writer integration is created unattached. Do not apply concurrent site or production runs prepared with earlier inputs.
+2. Confirm `TF_VAR_drumroll_plan_trust` on `oconnordev-production` has both generated external IDs. Run a **fresh tracked** production plan. Check the read role stays in place, review its narrower refresh policy and verify the new writer role and policy. Compare both trust statements against Spacelift's account and exact IDs ending in `@drumrollworld@read` and `@drumrollworld@write` before applying.
+3. Run a fresh tracked `drumrollworld` plan. Check `Verified Drumroll plan identity` and a clean refresh. Discard any unexpected changes. Only after that succeeds, set `TF_VAR_enable_drumroll_apply=true` on **`oconnordev`**, keep it set, and apply a fresh admin plan adding only the write attachment.
+4. On `drumrollworld`, use [Trigger with force apply](https://docs.spacelift.io/concepts/stack/stack-dependencies#trigger-with-force-apply) → **This run only** on reviewed `master`. Confirm only a zero-change plan. Check both identity messages in the run logs. This verifies role selection, not every write permission.
+
+If attachment or refresh fails, pause site applies. To detach the writer, set the admin variable to false and apply the reviewed admin change. Correct only the failing trust or permission, then use fresh runs. Never grant the planner administrator access or role chaining. If the admin guard blocks a legitimate run, the owner can correct the hook in stack settings before retrying reviewed `master`.
 
 ## Stack apply order
 
-1. Apply `infra/spacelift` first to create or update the managed stack graph and AWS integration. The four organization account stacks assume their account's `role/spacelift`; the DrumrollWorld static-site workload stack also uses the PRODUCTION account's role.
+1. Apply `infra/spacelift` first to create or update the managed stack graph and AWS integration. The four organization account stacks assume their account's `role/spacelift`; Drumroll World uses its own PRODUCTION roles.
 2. Apply `infra/aws/general` before `infra/aws/security`. For a fresh General stack with none of the gated audit resources in state, follow the audit enablement procedure below.
 3. Apply `infra/aws/security` and verify the CloudTrail and Config destination buckets and policies before enabling the General audit writers.
 4. Apply `infra/aws/tools` after Security; its AWS target consumes the Security gateway URL and ARN through Spacelift references. Apply `infra/aws/production` after TOOLS because the production CloudFront endpoint consumes the TOOLS output. Keep PRODUCTION's `TF_VAR_hermes_gateway_origin_hostname` wired from TOOLS's `tools_gateway_origin_hostname`; if that dependency is missing, gated CloudFront resources can plan for deletion.

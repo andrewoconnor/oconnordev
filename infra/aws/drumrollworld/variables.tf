@@ -1,6 +1,3 @@
-variable "spacelift_run_id" {
-  type = string
-}
 variable "dnssec_key_arn" {
   description = "DNSSEC signing key exported by the production stack."
   type        = string
