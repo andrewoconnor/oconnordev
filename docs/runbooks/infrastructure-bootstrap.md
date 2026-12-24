@@ -10,6 +10,12 @@ All stacks ignore repository runtime configuration and disable run promotion and
 
 The guard also rejects `TASK`, `TESTING`, `PARSE` and `DESTROY`, even on `master`. This does not prevent a tracked apply from deleting resources. For an intentional teardown, the owner must review and apply a temporary exception allowing `DESTROY` on `master` only for the target stack, then restore the guard if the stack remains. Stack deletion protection is separate.
 
+### Resume credential staging
+
+`oconnordev-resume` uses the shared AWS integration with tracked `master` only. The separate plan and apply integrations are unattached. PRODUCTION builds their trust from `TF_VAR_resume_plan_trust`. The reader can list the shared zone’s records and site bucket keys, not read object bodies. The writer can update site delivery, monitoring, bucket tags and only apex/www A and AAAA records by `UPSERT`, which can recreate a missing record. Neither role manages the shared certificate, DNSSEC, mail or MCP records.
+
+To provision the roles, apply the tracked `oconnordev` change first. Verify both native phase IDs for `oconnordev-resume`, then review a fresh `oconnordev-production` run for just the two roles and inline policies. Discard plans prepared before the trust input was set. Do not attach credentials or open previews during staging.
+
 ### Drumroll World phase credentials
 
 `drumrollworld` also accepts `PROPOSED` runs on non-`master` branches. A same-repository push can start a preview before a PR opens. Preview code can read the site's own state, dependency inputs and temporary planning credentials. Keep secrets, Spacelift role bindings and external state access off this stack.

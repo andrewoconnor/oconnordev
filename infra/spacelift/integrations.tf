@@ -84,3 +84,33 @@ resource "spacelift_aws_integration_attachment" "drumroll_apply" {
 
   depends_on = [spacelift_aws_integration_attachment.accounts["drumrollworld"]]
 }
+
+resource "spacelift_aws_integration" "resume" {
+  for_each = toset(["plan", "apply"])
+
+  name                           = "oconnordev-resume-${each.key}"
+  role_arn                       = "arn:aws:iam::${jsondecode(file("${path.module}/../aws/accounts.json"))["PRODUCTION"]}:role/spacelift-oconnordev-resume-${each.key}"
+  space_id                       = spacelift_space.oconnordev.id
+  generate_credentials_in_worker = false
+  autoattach_enabled             = false
+}
+
+data "spacelift_aws_integration_attachment_external_id" "resume" {
+  for_each = spacelift_aws_integration.resume
+
+  integration_id = each.value.id
+  stack_id       = spacelift_stack.accounts["oconnordev"].id
+  read           = each.key == "plan"
+  write          = each.key == "apply"
+}
+
+resource "spacelift_environment_variable" "resume_plan_trust" {
+  stack_id   = spacelift_stack.accounts["production"].id
+  name       = "TF_VAR_resume_plan_trust"
+  write_only = false
+  value = jsonencode({
+    account_id        = data.spacelift_account.current.aws_account_id
+    read_external_id  = data.spacelift_aws_integration_attachment_external_id.resume["plan"].external_id
+    write_external_id = data.spacelift_aws_integration_attachment_external_id.resume["apply"].external_id
+  })
+}
