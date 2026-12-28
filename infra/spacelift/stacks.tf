@@ -1,11 +1,13 @@
 locals {
-  drumroll_init = <<-SH
-    case "$TF_VAR_spacelift_run_type" in
-      TRACKED) [ "$TF_VAR_spacelift_commit_branch" = master ] || exit 1 ;;
-      PROPOSED) [ -n "$TF_VAR_spacelift_commit_branch" ] && [ "$TF_VAR_spacelift_commit_branch" != master ] || exit 1 ;;
-      *) echo 'Drumroll requires a branch preview or a tracked run on master.' >&2; exit 1 ;;
-    esac
-  SH
+  preview_init = {
+    for key in ["drumrollworld", "oconnordev"] : key => <<-SH
+      case "$TF_VAR_spacelift_run_type" in
+        TRACKED) [ "$TF_VAR_spacelift_commit_branch" = master ] || exit 1 ;;
+        PROPOSED) [ -n "$TF_VAR_spacelift_commit_branch" ] && [ "$TF_VAR_spacelift_commit_branch" != master ] || exit 1 ;;
+        *) echo '${local.phase_sites[key].label} requires a branch preview or a tracked run on master.' >&2; exit 1 ;;
+      esac
+    SH
+  }
 
   site_identity = {
     for key, site in local.phase_sites : key => {
@@ -35,7 +37,7 @@ resource "spacelift_stack" "accounts" {
   autodeploy            = false
   protect_from_deletion = true
   allow_run_promotion   = false
-  before_init           = [chomp(each.key == "drumrollworld" ? local.drumroll_init : local.trusted_init)]
+  before_init           = [chomp(lookup(local.preview_init, each.key, local.trusted_init))]
   before_plan           = contains(keys(local.site_identity), each.key) ? [chomp(local.site_identity[each.key].plan)] : []
   before_apply          = contains(keys(local.site_identity), each.key) ? [chomp(local.trusted_init), chomp(local.site_identity[each.key].apply)] : []
   labels                = ["managed", "depends-on:${spacelift_stack.oconnordev.id}", "feature:ignore_runtime_config"]
