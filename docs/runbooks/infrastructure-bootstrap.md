@@ -6,35 +6,23 @@ Use this runbook for new stack bootstraps and state-sensitive AWS changes. The c
 
 Keep pull requests set to **Collaborators only** under GitHub Settings → General → Features. The required validation workflow checks the repository setting on pull requests to `master`, not continuously. Keep Spacelift's default [fork exclusion](https://docs.spacelift.io/concepts/policy/push-policy#allow-forks); do not enable `allow_fork`.
 
-All stacks ignore repository runtime configuration and disable run promotion and automatic applies. Except for `drumrollworld`, they require `TRACKED` on `master` before OpenTofu initialization. The hook stops OpenTofu, not credential issuance. Review all code before merging.
+All stacks ignore repository runtime configuration and disable run promotion and automatic applies. OpenTofu initialization requires `TRACKED` on `master` except for the site previews below. The hook stops OpenTofu, not credential issuance. Review all code before merging.
 
 The guard also rejects `TASK`, `TESTING`, `PARSE` and `DESTROY`, even on `master`. This does not prevent a tracked apply from deleting resources. For an intentional teardown, the owner must review and apply a temporary exception allowing `DESTROY` on `master` only for the target stack, then restore the guard if the stack remains. Stack deletion protection is separate.
 
-### Resume phase credentials
+### Site previews and phase credentials
 
-`oconnordev-resume` requires tracked `master` and direct PRODUCTION credentials. The stack verifies the reader before plan and checks tracked `master` and the writer before apply. The reader can list the shared zone’s records and site bucket keys, not read object bodies. The writer can update site delivery, monitoring, bucket tags and only apex/www A and AAAA records by `UPSERT`, which can recreate a missing record. Neither role manages the shared certificate, DNSSEC, mail or MCP records.
+Only `drumrollworld` and `oconnordev-resume` also accept `PROPOSED` runs with a nonempty branch other than `master`. A same-repository push can start a preview before a PR opens. Preview code can read the site's state, dependency inputs and temporary planning credentials. Keep secrets, Spacelift role bindings and external state access off both stacks.
 
-To suspend writes, set `TF_VAR_enable_resume_apply=false` on `oconnordev` and apply the reviewed detachment. Discard stale runs after changing access. Do not restore the shared administrator chain.
+Each site uses direct PRODUCTION credentials and verifies its read-only STS identity before planning. Applies require a manually approved tracked `master` run and the site's separate writer identity. Each role trusts only its own native attachment's external ID. Never grant the planner administrator access or role chaining.
 
-#### Resume cutover
+The readers can list site bucket keys, not read object bodies. The Resume reader can list the entire shared `oconnor.dev` zone, including mail and MCP records. The writers can update existing site delivery, monitoring and bucket tags. DNS changes allow only `UPSERT` of the site's apex and www A/AAAA records, which can recreate a missing record but cannot explicitly delete one. IAM, DNSSEC, certificate changes, resource replacements, bucket security and object writes require separate review. Check the resource IDs in `infra/aws/production/drumroll-plan.tf` or `infra/aws/production/resume-plan.tf` against site state before changing a resource identity.
 
-1. Leave `TF_VAR_enable_resume_apply` unset or false on `oconnordev`. Keep `TF_VAR_enable_drumroll_apply=true`. Apply the reviewed controller change replacing only the resume attachment and configuring the resume hooks. Replacement can temporarily leave the stack without credentials.
-2. Discard concurrent resume runs. Start a fresh tracked `oconnordev-resume` run on the merged revision. Require `Verified Resume plan identity` and no changes before enabling the writer.
-3. Set `TF_VAR_enable_resume_apply=true` on `oconnordev` and keep it set. Apply a fresh controller plan adding only the resume writer attachment. Force apply **This run only** on `oconnordev-resume` after reviewing a zero-change plan. Verify both identity messages and zero changes.
-
-### Drumroll World phase credentials
-
-`drumrollworld` also accepts `PROPOSED` runs on non-`master` branches. A same-repository push can start a preview before a PR opens. Preview code can read the site's own state, dependency inputs and temporary planning credentials. Keep secrets, Spacelift role bindings and external state access off this stack.
-
-The AWS provider accepts only PRODUCTION. The stack checks the read-only STS identity before planning. Applies require a manually approved tracked `master` run and the separate writer identity. Each role trusts only its own native attachment's external ID. AWS stacks other than the two sites keep their shared integration.
-
-The writer can update the existing CloudFront configuration, site alarm, health check and bucket tags. Route 53 record changes allow only `UPSERT` of apex and www A/AAAA records. `UPSERT` can recreate a missing record but cannot explicitly delete one. IAM, DNSSEC, certificate changes, resource replacements, bucket security and object writes require separate review. Check the exact resource IDs in `infra/aws/production/drumroll-plan.tf` against site state before changing a resource identity.
-
-Keep `TF_VAR_enable_drumroll_apply=true` on `oconnordev` for the writer attachment. To suspend writes, set it to false and apply the reviewed admin change. To suspend previews, restore the shared tracked-only initialization hook for Drumroll. Discard stale runs after changing access. Never grant the planner administrator access or role chaining. If the admin guard blocks a legitimate run, the owner can correct the hook in stack settings before retrying reviewed `master`.
+Keep `TF_VAR_enable_resume_apply=true` and `TF_VAR_enable_drumroll_apply=true` on `oconnordev`. To suspend writes, set the site's flag to false and apply the reviewed detachment. To suspend previews, remove the site's key from `local.preview_init` in `infra/spacelift/stacks.tf` and apply the reviewed controller change. Discard stale runs after changing access. If the admin guard blocks a legitimate run, the owner can correct the hook in stack settings before retrying reviewed `master`.
 
 ## Stack apply order
 
-1. Apply `infra/spacelift` first to create or update the managed stack graph and AWS integration. The four organization account stacks assume their account's `role/spacelift`; Drumroll World uses its own PRODUCTION roles.
+1. Apply `infra/spacelift` first to create or update the managed stack graph and AWS integration. The four organization account stacks assume their account's `role/spacelift`; each site uses its own PRODUCTION roles.
 2. Apply `infra/aws/general` before `infra/aws/security`. For a fresh General stack with none of the gated audit resources in state, follow the audit enablement procedure below.
 3. Apply `infra/aws/security` and verify the CloudTrail and Config destination buckets and policies before enabling the General audit writers.
 4. Apply `infra/aws/tools` after Security; its AWS target consumes the Security gateway URL and ARN through Spacelift references. Apply `infra/aws/production` after TOOLS because the production CloudFront endpoint consumes the TOOLS output. Keep PRODUCTION's `TF_VAR_hermes_gateway_origin_hostname` wired from TOOLS's `tools_gateway_origin_hostname`; if that dependency is missing, gated CloudFront resources can plan for deletion.

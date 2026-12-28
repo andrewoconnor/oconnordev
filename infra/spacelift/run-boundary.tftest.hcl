@@ -24,7 +24,7 @@ run "privileged_stacks_require_tracked_master" {
           spacelift_stack.github_repository_config[0],
           spacelift_stack.gcp_google_auth,
         ],
-        [for key, stack in spacelift_stack.accounts : stack if key != "drumrollworld"]
+        [for key, stack in spacelift_stack.accounts : stack if !contains(["drumrollworld", "oconnordev"], key)]
         ) : (
         stack.branch == "master" && !stack.autodeploy && !stack.allow_run_promotion &&
         contains(stack.labels, "feature:ignore_runtime_config") && stack.before_init == tolist([chomp(local.trusted_init)])
@@ -34,20 +34,23 @@ run "privileged_stacks_require_tracked_master" {
   }
 }
 
-run "drumroll_previews_keep_tracked_applies" {
+run "site_previews_keep_tracked_applies" {
   command = plan
 
   assert {
-    condition = (
-      spacelift_stack.accounts["drumrollworld"].branch == "master" &&
-      !spacelift_stack.accounts["drumrollworld"].autodeploy &&
-      !spacelift_stack.accounts["drumrollworld"].allow_run_promotion &&
-      !spacelift_stack.accounts["drumrollworld"].terraform_external_state_access &&
-      contains(spacelift_stack.accounts["drumrollworld"].labels, "feature:ignore_runtime_config") &&
-      spacelift_stack.accounts["drumrollworld"].before_init == tolist([chomp(local.drumroll_init)]) &&
-      spacelift_stack.accounts["drumrollworld"].before_apply == tolist([chomp(local.trusted_init), chomp(local.site_identity["drumrollworld"].apply)])
-    )
-    error_message = "Only Drumroll can preview; keep state private and require tracked master and the writer before apply."
+    condition = alltrue([
+      for key in ["drumrollworld", "oconnordev"] : (
+        spacelift_stack.accounts[key].branch == "master" &&
+        !spacelift_stack.accounts[key].autodeploy &&
+        !spacelift_stack.accounts[key].allow_run_promotion &&
+        !spacelift_stack.accounts[key].terraform_external_state_access &&
+        contains(spacelift_stack.accounts[key].labels, "feature:ignore_runtime_config") &&
+        spacelift_stack.accounts[key].before_init == tolist([chomp(local.preview_init[key])]) &&
+        spacelift_stack.accounts[key].before_plan == tolist([chomp(local.site_identity[key].plan)]) &&
+        spacelift_stack.accounts[key].before_apply == tolist([chomp(local.trusted_init), chomp(local.site_identity[key].apply)])
+      )
+    ])
+    error_message = "Both sites must preview with private state and a verified reader, and require tracked master and the writer before apply."
   }
 }
 
@@ -109,7 +112,7 @@ run "drumroll_phase_credentials" {
       strcontains(spacelift_stack.accounts["drumrollworld"].before_plan[0], "spacelift-drumrollworld-plan/?*") &&
       strcontains(spacelift_stack.accounts["drumrollworld"].before_apply[1], "spacelift-drumrollworld-apply/?*") &&
       spacelift_stack.accounts["drumrollworld"].before_plan == tolist([chomp(local.site_identity["drumrollworld"].plan)]) &&
-      spacelift_stack.accounts["drumrollworld"].before_init == tolist([chomp(local.drumroll_init)]) &&
+      spacelift_stack.accounts["drumrollworld"].before_init == tolist([chomp(local.preview_init["drumrollworld"])]) &&
       spacelift_stack.accounts["drumrollworld"].before_apply == tolist([chomp(local.trusted_init), chomp(local.site_identity["drumrollworld"].apply)]) &&
       data.spacelift_aws_integration_attachment_external_id.drumroll["read"].read &&
       !data.spacelift_aws_integration_attachment_external_id.drumroll["read"].write &&
@@ -179,9 +182,9 @@ run "resume_phase_credentials" {
       spacelift_stack.accounts["oconnordev"].before_apply == tolist([chomp(local.trusted_init), chomp(local.site_identity["oconnordev"].apply)]) &&
       strcontains(spacelift_stack.accounts["oconnordev"].before_plan[0], "arn:aws:sts::767397796791:assumed-role/spacelift-oconnordev-resume-plan/?*") &&
       strcontains(spacelift_stack.accounts["oconnordev"].before_apply[1], "arn:aws:sts::767397796791:assumed-role/spacelift-oconnordev-resume-apply/?*") &&
-      spacelift_stack.accounts["oconnordev"].before_init == tolist([chomp(local.trusted_init)])
+      spacelift_stack.accounts["oconnordev"].before_init == tolist([chomp(local.preview_init["oconnordev"])])
     )
-    error_message = "Require dedicated resume credentials and tracked master in both phases."
+    error_message = "Require dedicated Resume credentials and tracked master before apply."
   }
 }
 

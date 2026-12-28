@@ -12,12 +12,14 @@ class RunBoundaryTests(unittest.TestCase):
     def test_only_tracked_master_reaches_init(self):
         self.check_gate("main.tf", "trusted_init", previews=False)
 
-    def test_drumroll_allows_branch_previews(self):
-        self.check_gate("stacks.tf", "drumroll_init", previews=True)
+    def test_sites_allow_branch_previews(self):
+        self.check_gate("stacks.tf", "preview_init", previews=True)
 
     def check_gate(self, filename, name, *, previews):
         source = (ROOT / filename).read_text()
-        match = re.search(rf"{name}\s*=\s*<<-SH\n(.*?)\n *SH", source, re.S)
+        match = re.search(
+            rf"{name}\s*=\s*(?:\{{\s*for [^\n]+=> )?<<-SH\n(.*?)\n *SH", source, re.S
+        )
         self.assertIsNotNone(match)
         command = match[1].strip() + " && printf initialized"
         for kind, branch, allowed in (
@@ -26,6 +28,7 @@ class RunBoundaryTests(unittest.TestCase):
             ("PROPOSED", "hermes/test", previews),
             ("PROPOSED", "master-fix", previews),
             ("PROPOSED", None, False),
+            ("PROPOSED", "", False),
             ("UNKNOWN", "topic", False),
             ("TASK", "topic", False),
             ("PROPOSED", "master", False),
@@ -40,7 +43,7 @@ class RunBoundaryTests(unittest.TestCase):
                 env = {}
                 if kind:
                     env["TF_VAR_spacelift_run_type"] = kind
-                if branch:
+                if branch is not None:
                     env["TF_VAR_spacelift_commit_branch"] = branch
                 result = subprocess.run(
                     ["sh", "-c", command], env=env, capture_output=True, text=True
