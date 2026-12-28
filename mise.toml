@@ -1,6 +1,6 @@
 [tools]
 rust = { version = "1.100.1", profile = "minimal", components = ["rustfmt", "clippy"] }
-opentofu = "1.13.11"
+opentofu = "1.13.13"
 tflint = "0.66.0"
 actionlint = "1.7.12"
 shellcheck = "0.12.0"

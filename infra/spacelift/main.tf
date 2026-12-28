@@ -4,7 +4,7 @@ data "spacelift_role" "space_admin" {
 }
 
 locals {
-  tofu_version = "1.13.11"
+  tofu_version = "1.13.13"
   trusted_init = <<-SH
     if [ "$TF_VAR_spacelift_run_type" != TRACKED ] || [ "$TF_VAR_spacelift_commit_branch" != master ]; then
       echo 'OpenTofu initialization requires a tracked run on master.' >&2
