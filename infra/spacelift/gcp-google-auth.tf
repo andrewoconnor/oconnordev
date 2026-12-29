@@ -11,12 +11,14 @@ resource "spacelift_stack" "gcp_google_auth" {
   autodeploy            = false
   protect_from_deletion = true
   allow_run_promotion   = false
-  before_init           = [chomp(local.trusted_init)]
+  before_init           = [chomp(local.preview_init["gcp_google_auth"])]
+  before_apply          = [chomp(local.trusted_init)]
   labels                = ["managed", "depends-on:${spacelift_stack.oconnordev.id}", "feature:ignore_runtime_config"]
 
-  terraform_workflow_tool      = "OPEN_TOFU"
-  terraform_version            = local.tofu_version
-  terraform_smart_sanitization = true
+  terraform_workflow_tool         = "OPEN_TOFU"
+  terraform_version               = local.tofu_version
+  terraform_smart_sanitization    = true
+  terraform_external_state_access = false
 }
 
 resource "spacelift_gcp_service_account" "google_auth" {
