@@ -145,3 +145,33 @@ resource "spacelift_aws_integration_attachment" "resume_apply" {
 
   depends_on = [spacelift_aws_integration_attachment.accounts["oconnordev"]]
 }
+
+resource "spacelift_aws_integration" "production" {
+  for_each = toset(["plan", "apply"])
+
+  name                           = "oconnordev-production-${each.key}"
+  role_arn                       = "arn:aws:iam::${local.site_account}:role/${each.key == "plan" ? "spacelift-production-plan" : "spacelift"}"
+  space_id                       = spacelift_space.oconnordev.id
+  generate_credentials_in_worker = false
+  autoattach_enabled             = false
+}
+
+data "spacelift_aws_integration_attachment_external_id" "production" {
+  for_each = spacelift_aws_integration.production
+
+  integration_id = each.value.id
+  stack_id       = spacelift_stack.accounts["production"].id
+  read           = each.key == "plan"
+  write          = each.key == "apply"
+}
+
+resource "spacelift_environment_variable" "production_trust" {
+  stack_id   = spacelift_stack.accounts["production"].id
+  name       = "TF_VAR_production_trust"
+  write_only = false
+  value = jsonencode({
+    account_id        = data.spacelift_account.current.aws_account_id
+    read_external_id  = data.spacelift_aws_integration_attachment_external_id.production["plan"].external_id
+    write_external_id = data.spacelift_aws_integration_attachment_external_id.production["apply"].external_id
+  })
+}

@@ -39,6 +39,11 @@ mock_provider "aws" {
 
 variables {
   spacelift_run_id = "offline-delivery-test"
+  production_trust = {
+    account_id        = "324880187172"
+    read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-production@read"
+    write_external_id = "andrewoconnor@01BBBBBBBBBBBBBBBBBBBBBBBB@oconnordev-production@write"
+  }
 }
 
 
@@ -323,4 +328,83 @@ run "reject_resume_same_integration" {
     }
   }
   expect_failures = [var.resume_plan_trust]
+}
+
+run "production_phase_roles" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_iam_role.production_plan.name == "spacelift-production-plan" &&
+      jsondecode(aws_iam_role.production_plan.assume_role_policy).Statement == [{
+        Effect    = "Allow"
+        Action    = "sts:AssumeRole"
+        Principal = { AWS = "arn:aws:iam::324880187172:root" }
+        Condition = { StringEquals = { "sts:ExternalId" = var.production_trust.read_external_id } }
+      }] &&
+      jsondecode(aws_iam_role.spacelift.assume_role_policy).Statement == [
+        {
+          Effect    = "Allow"
+          Action    = "sts:AssumeRole"
+          Principal = { AWS = "arn:aws:iam::905418422177:role/spacelift" }
+        },
+        {
+          Effect    = "Allow"
+          Action    = "sts:AssumeRole"
+          Principal = { AWS = "arn:aws:iam::324880187172:root" }
+          Condition = { StringEquals = { "sts:ExternalId" = var.production_trust.write_external_id } }
+        }
+      ]
+    )
+    error_message = "Keep the bootstrap path and trust only the matching native ID for each phase."
+  }
+
+  assert {
+    condition = (
+      aws_iam_role_policy.production_plan.role == aws_iam_role.production_plan.name &&
+      alltrue([for statement in jsondecode(aws_iam_role_policy.production_plan.policy).Statement :
+        statement.Effect == "Allow" && alltrue([for action in statement.Action : can(regex("^[a-z0-9]+:(Describe|Get|List)[A-Za-z0-9]+$", action))])
+      ]) &&
+      toset(flatten([for statement in jsondecode(aws_iam_role_policy.production_plan.policy).Statement : statement.Action if statement.Resource == "*"])) == toset([
+        "cloudfront:ListCachePolicies", "cloudfront:ListOriginRequestPolicies", "cloudfront:ListResponseHeadersPolicies", "config:DescribeDeliveryChannels", "kms:ListAliases"
+      ])
+    )
+    error_message = "Only explicit refresh reads may be granted, with global scope limited to discovery."
+  }
+}
+
+run "reject_production_controller_slug" {
+  command = plan
+  variables {
+    production_trust = {
+      account_id        = "324880187172"
+      read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-production@read"
+      write_external_id = "andrewoconnor@01BBBBBBBBBBBBBBBBBBBBBBBB@oconnordev@write"
+    }
+  }
+  expect_failures = [var.production_trust]
+}
+
+run "reject_production_wrong_phase" {
+  command = plan
+  variables {
+    production_trust = {
+      account_id        = "324880187172"
+      read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-production@write"
+      write_external_id = "andrewoconnor@01BBBBBBBBBBBBBBBBBBBBBBBB@oconnordev-production@write"
+    }
+  }
+  expect_failures = [var.production_trust]
+}
+
+run "reject_production_same_integration" {
+  command = plan
+  variables {
+    production_trust = {
+      account_id        = "324880187172"
+      read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-production@read"
+      write_external_id = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-production@write"
+    }
+  }
+  expect_failures = [var.production_trust]
 }

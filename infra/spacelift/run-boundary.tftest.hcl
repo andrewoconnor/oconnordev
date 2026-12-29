@@ -248,3 +248,53 @@ run "site_writers_stay_separate" {
     error_message = "Each writer must stay on its own site when both are enabled."
   }
 }
+
+run "stage_production_credentials" {
+  command = apply
+
+  override_resource {
+    target = spacelift_aws_integration.production["plan"]
+    values = { id = "production-plan" }
+  }
+  override_resource {
+    target = spacelift_aws_integration.production["apply"]
+    values = { id = "production-apply" }
+  }
+
+  override_data {
+    target = data.spacelift_aws_integration_attachment_external_id.production["plan"]
+    values = { external_id = "native-production-read" }
+  }
+  override_data {
+    target = data.spacelift_aws_integration_attachment_external_id.production["apply"]
+    values = { external_id = "native-production-write" }
+  }
+
+  assert {
+    condition = alltrue([
+      for phase in ["plan", "apply"] :
+      !spacelift_aws_integration.production[phase].autoattach_enabled &&
+      spacelift_aws_integration.production[phase].role_arn == (phase == "plan" ? "arn:aws:iam::767397796791:role/spacelift-production-plan" : "arn:aws:iam::767397796791:role/spacelift") &&
+      data.spacelift_aws_integration_attachment_external_id.production[phase].integration_id == spacelift_aws_integration.production[phase].id &&
+      data.spacelift_aws_integration_attachment_external_id.production[phase].stack_id == spacelift_stack.accounts["production"].id &&
+      data.spacelift_aws_integration_attachment_external_id.production[phase].read == (phase == "plan") &&
+      data.spacelift_aws_integration_attachment_external_id.production[phase].write == (phase == "apply")
+    ])
+    error_message = "Derive distinct native phase IDs for the actual production stack, without autoattachment."
+  }
+
+  assert {
+    condition = (
+      spacelift_environment_variable.production_trust.stack_id == spacelift_stack.accounts["production"].id &&
+      spacelift_environment_variable.production_trust.name == "TF_VAR_production_trust" &&
+      jsondecode(spacelift_environment_variable.production_trust.value) == {
+        account_id        = data.spacelift_account.current.aws_account_id
+        read_external_id  = "native-production-read"
+        write_external_id = "native-production-write"
+      } &&
+      spacelift_aws_integration_attachment.accounts["production"].integration_id == spacelift_aws_integration.oconnordev.id &&
+      spacelift_aws_integration_attachment.accounts["production"].read && spacelift_aws_integration_attachment.accounts["production"].write
+    )
+    error_message = "Supply native PRODUCTION IDs without switching credentials during staging."
+  }
+}

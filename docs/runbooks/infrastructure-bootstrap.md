@@ -16,6 +16,14 @@ GENERAL's `role/spacelift` trusts only the native external IDs for the GENERAL, 
 
 Before changing trust, confirm independent administrator access to GENERAL. Apply `oconnordev` first and compare `TF_VAR_spacelift_external_ids` on `oconnordev-general` with the four native attachment IDs. Discard stale runs and review a fresh GENERAL plan before approving the trust update. Verify new tracked runs for all four stacks; an existing session cannot prove new assumptions work. If locked out, use independent GENERAL access to restore the verified exact IDs, then reconcile the configuration.
 
+### PRODUCTION credential staging
+
+The controller supplies `TF_VAR_production_trust` from two unattached AWS integrations. The reader can refresh the current resources, including DNS records, subscription metadata and IAM policies. Review its resource ARNs when replacing resources. The existing PRODUCTION administrator trusts both the GENERAL deployment role and the native apply ID. Keep PRODUCTION tracked-only.
+
+1. Apply `oconnordev` first. Verify the two native IDs against the PRODUCTION input and confirm neither integration is attached.
+2. Discard stale runs. Review a fresh PRODUCTION plan for only the reader role and inline policy plus an in-place administrator trust update. Verify the stored trusts before attaching either integration.
+3. Switch the provider to direct PRODUCTION credentials with an account restriction and phase identity checks when replacing the shared attachment. Never give the reader `sts:AssumeRole`. Verify a clean tracked reader plan before attaching the writer. Confirm independent recovery access and both identities on a reviewed zero-change force apply before removing the GENERAL path.
+
 ### Branch previews and credentials
 
 Only `drumrollworld`, `oconnordev-resume` and `oconnordev-gcp-google-auth` also accept `PROPOSED` runs with a nonempty branch other than `master`. A same-repository push can start a preview before a PR opens. Preview code can read the stack's state, dependency inputs and temporary planning credentials. Keep secrets, Spacelift role bindings and external state access off all three stacks.
