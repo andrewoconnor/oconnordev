@@ -10,6 +10,12 @@ All stacks ignore repository runtime configuration and disable run promotion and
 
 The guard also rejects `TASK`, `TESTING`, `PARSE` and `DESTROY`, even on `master`. This does not prevent a tracked apply from deleting resources. For an intentional teardown, the owner must review and apply a temporary exception allowing `DESTROY` on `master` only for the target stack, then restore the guard if the stack remains. Stack deletion protection is separate.
 
+### Shared AWS administrator trust
+
+GENERAL's `role/spacelift` trusts only the native external IDs for the GENERAL, PRODUCTION, SECURITY and TOOLS attachments. Each combined read/write attachment uses one ID ending in `@write` for both phases. These stacks still use administrator credentials for planning and must stay restricted to tracked `master`.
+
+Before changing trust, confirm independent administrator access to GENERAL. Apply `oconnordev` first and compare `TF_VAR_spacelift_external_ids` on `oconnordev-general` with the four native attachment IDs. Discard stale runs and review a fresh GENERAL plan before approving the trust update. Verify new tracked runs for all four stacks; an existing session cannot prove new assumptions work. If locked out, use independent GENERAL access to restore the verified exact IDs, then reconcile the configuration.
+
 ### Site previews and phase credentials
 
 Only `drumrollworld` and `oconnordev-resume` also accept `PROPOSED` runs with a nonempty branch other than `master`. A same-repository push can start a preview before a PR opens. Preview code can read the site's state, dependency inputs and temporary planning credentials. Keep secrets, Spacelift role bindings and external state access off both stacks.
