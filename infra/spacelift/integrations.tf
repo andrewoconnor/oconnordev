@@ -9,10 +9,10 @@ resource "spacelift_aws_integration" "oconnordev" {
 data "spacelift_aws_integration_attachment_external_id" "shared" {
   for_each = toset(["general", "production", "security", "tools"])
 
-  integration_id = spacelift_aws_integration_attachment.accounts[each.key].integration_id
-  stack_id       = spacelift_aws_integration_attachment.accounts[each.key].stack_id
-  read           = spacelift_aws_integration_attachment.accounts[each.key].read
-  write          = spacelift_aws_integration_attachment.accounts[each.key].write
+  integration_id = spacelift_aws_integration.oconnordev.id
+  stack_id       = spacelift_stack.accounts[each.key].id
+  read           = true
+  write          = true
 }
 
 resource "spacelift_environment_variable" "general_spacelift_external_ids" {
@@ -41,16 +41,29 @@ resource "spacelift_environment_variable" "general_spacelift_account_id" {
 resource "spacelift_aws_integration_attachment" "accounts" {
   for_each = local.managed_stacks
 
-  integration_id = contains(keys(local.phase_sites), each.key) ? local.phase_sites[each.key].planner : spacelift_aws_integration.oconnordev.id
+  integration_id = contains(keys(local.phase_stacks), each.key) ? local.phase_stacks[each.key].planner : spacelift_aws_integration.oconnordev.id
   stack_id       = spacelift_stack.accounts[each.key].id
   read           = true
-  write          = !contains(keys(local.phase_sites), each.key)
+  write          = !contains(keys(local.phase_stacks), each.key)
 }
 
 locals {
-  phase_sites = {
-    drumrollworld = { slug = "drumrollworld", label = "Drumroll", planner = spacelift_aws_integration.drumroll_plan.id }
-    oconnordev    = { slug = "oconnordev-resume", label = "Resume", planner = spacelift_aws_integration.resume["plan"].id }
+  phase_stacks = {
+    drumrollworld = {
+      label   = "Drumroll"
+      planner = spacelift_aws_integration.drumroll_plan.id
+      roles   = { plan = "spacelift-drumrollworld-plan", apply = "spacelift-drumrollworld-apply" }
+    }
+    oconnordev = {
+      label   = "Resume"
+      planner = spacelift_aws_integration.resume["plan"].id
+      roles   = { plan = "spacelift-oconnordev-resume-plan", apply = "spacelift-oconnordev-resume-apply" }
+    }
+    production = {
+      label   = "PRODUCTION"
+      planner = spacelift_aws_integration.production["plan"].id
+      roles   = { plan = "spacelift-production-plan", apply = "spacelift" }
+    }
   }
   site_account = jsondecode(file("${path.module}/../aws/accounts.json"))["PRODUCTION"]
 }
@@ -174,4 +187,15 @@ resource "spacelift_environment_variable" "production_trust" {
     read_external_id  = data.spacelift_aws_integration_attachment_external_id.production["plan"].external_id
     write_external_id = data.spacelift_aws_integration_attachment_external_id.production["apply"].external_id
   })
+}
+
+resource "spacelift_aws_integration_attachment" "production_apply" {
+  count = var.enable_production_apply ? 1 : 0
+
+  integration_id = spacelift_aws_integration.production["apply"].id
+  stack_id       = spacelift_stack.accounts["production"].id
+  read           = false
+  write          = true
+
+  depends_on = [spacelift_aws_integration_attachment.accounts["production"]]
 }

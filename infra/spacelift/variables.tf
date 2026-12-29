@@ -15,3 +15,9 @@ variable "enable_resume_apply" {
   type        = bool
   default     = false
 }
+
+variable "enable_production_apply" {
+  description = "Attach the PRODUCTION writer only after a successful tracked refresh with the dedicated reader."
+  type        = bool
+  default     = false
+}

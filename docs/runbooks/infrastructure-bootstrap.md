@@ -12,17 +12,17 @@ The guard also rejects `TASK`, `TESTING`, `PARSE` and `DESTROY`, even on `master
 
 ### Shared AWS administrator trust
 
-GENERAL's `role/spacelift` trusts only the native external IDs for the GENERAL, PRODUCTION, SECURITY and TOOLS attachments. Each combined read/write attachment uses one ID ending in `@write` for both phases. These stacks still use administrator credentials for planning and must stay restricted to tracked `master`.
+GENERAL, SECURITY and TOOLS use the shared GENERAL administrator for both phases. The GENERAL role trusts only exact combined read/write IDs for these stacks and the PRODUCTION rollback path. PRODUCTION is not attached to the shared integration. Keep all four stacks restricted to tracked `master`.
 
-Before changing trust, confirm independent administrator access to GENERAL. Apply `oconnordev` first and compare `TF_VAR_spacelift_external_ids` on `oconnordev-general` with the four native attachment IDs. Discard stale runs and review a fresh GENERAL plan before approving the trust update. Verify new tracked runs for all four stacks; an existing session cannot prove new assumptions work. If locked out, use independent GENERAL access to restore the verified exact IDs, then reconcile the configuration.
+Before changing trust, confirm independent administrator access to GENERAL. Apply `oconnordev` first and compare `TF_VAR_spacelift_external_ids` on `oconnordev-general` with the native IDs. Discard stale runs and review a fresh GENERAL plan before approving the trust update. Verify fresh tracked runs for each attached stack. If locked out, use independent GENERAL access to restore the verified exact IDs and reconcile the configuration.
 
-### PRODUCTION credential staging
+### PRODUCTION phase credentials
 
-The controller supplies `TF_VAR_production_trust` from two unattached AWS integrations. The reader can refresh the current resources, including DNS records, subscription metadata and IAM policies. Review its resource ARNs when replacing resources. The existing PRODUCTION administrator trusts both the GENERAL deployment role and the native apply ID. Keep PRODUCTION tracked-only.
+PRODUCTION uses direct credentials with an account restriction and verifies the STS identity before planning and applying. The reader can inspect DNS records, subscription metadata and IAM policies. Review its resource ARNs when replacing resources. Never grant it role chaining. The PRODUCTION administrator trusts the native apply ID and the GENERAL deployment role for rollback.
 
-1. Apply `oconnordev` first. Verify the two native IDs against the PRODUCTION input and confirm neither integration is attached.
-2. Discard stale runs. Review a fresh PRODUCTION plan for only the reader role and inline policy plus an in-place administrator trust update. Verify the stored trusts before attaching either integration.
-3. Switch the provider to direct PRODUCTION credentials with an account restriction and phase identity checks when replacing the shared attachment. Never give the reader `sts:AssumeRole`. Verify a clean tracked reader plan before attaching the writer. Confirm independent recovery access and both identities on a reviewed zero-change force apply before removing the GENERAL path.
+1. Confirm independent recovery access. Apply `oconnordev` with `TF_VAR_enable_production_apply` unset or false. Keep both site writer flags enabled. Verify the reader is the only PRODUCTION attachment and compare the native trust IDs with the stored roles.
+2. Discard stale runs. Require a fresh tracked PRODUCTION plan with `Verified PRODUCTION plan identity` and no changes. Stop on denied reads; do not attach the writer to fix planning.
+3. Set `TF_VAR_enable_production_apply=true` on `oconnordev` and apply only the writer attachment. On PRODUCTION use **Trigger with force apply → This run only** for a reviewed zero-change plan. Confirm both identities and zero changes before retiring the rollback trusts. To suspend writes, set the flag to false and apply the reviewed detachment.
 
 ### Branch previews and credentials
 

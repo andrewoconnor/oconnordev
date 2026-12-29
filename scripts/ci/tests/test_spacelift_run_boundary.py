@@ -56,8 +56,8 @@ class RunBoundaryTests(unittest.TestCase):
             if path.suffix in {".tf", ".rego"} and ".terraform" not in path.parts:
                 self.assertNotRegex(path.read_text(), r"\ballow_fork\b", str(path))
 
-    def test_sites_use_phase_credentials_directly(self):
-        for root in ("drumrollworld", "oconnordev"):
+    def test_split_stacks_use_phase_credentials_directly(self):
+        for root in ("drumrollworld", "oconnordev", "production"):
             provider = (ROOT.parent / f"aws/{root}/providers.tf").read_text()
             self.assertNotIn("assume_role", provider)
             self.assertRegex(
@@ -65,31 +65,38 @@ class RunBoundaryTests(unittest.TestCase):
                 r'allowed_account_ids\s*=\s*\[local.accounts\["PRODUCTION"\]\]',
             )
 
-    def test_site_phase_identity_check(self):
+    def test_phase_identity_check(self):
         source = (ROOT / "stacks.tf").read_text()
         match = re.search(r"phase => <<-SH\n(.*?)\n *SH", source, re.S)
         self.assertIsNotNone(match)
         for slug, other in (
             ("drumrollworld", "oconnordev-resume"),
             ("oconnordev-resume", "drumrollworld"),
+            ("production", "drumrollworld"),
         ):
             for phase in ("plan", "apply"):
                 self.check_identity(match[1], slug, other, phase)
 
     def check_identity(self, template, slug, other, phase):
+        def expected_role(name, stage):
+            if name == "production" and stage == "apply":
+                return "spacelift"
+            return f"spacelift-{name}-{stage}"
+
         hook = (
             template.replace("${phase}", phase)
             .replace("${local.site_account}", "767397796791")
-            .replace("${site.slug}", slug)
+            .replace("${site.roles[phase]}", expected_role(slug, phase))
             .replace("${site.label}", slug)
         )
         wrong = "apply" if phase == "plan" else "plan"
         for account, role, ok in (
-            ("767397796791", f"spacelift-{slug}-{phase}", True),
-            ("767397796791", f"spacelift-{slug}-{wrong}", False),
+            ("767397796791", expected_role(slug, phase), True),
+            ("767397796791", expected_role(slug, wrong), False),
             ("767397796791", f"spacelift-{other}-{phase}", False),
-            ("767397796791", "spacelift", False),
-            ("905418422177", f"spacelift-{slug}-{phase}", False),
+            ("767397796791", "spacelift", slug == "production" and phase == "apply"),
+            ("905418422177", "spacelift", False),
+            ("905418422177", expected_role(slug, phase), False),
             ("", "", False),
         ):
             with self.subTest(slug=slug, phase=phase, account=account, role=role):
