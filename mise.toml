@@ -136,6 +136,8 @@ export TF_PLUGIN_CACHE_DIR="${TF_PLUGIN_CACHE_DIR:-$HOME/.opentofu.d/plugin-cach
 mkdir -p "$TF_PLUGIN_CACHE_DIR"
 tofu -chdir=infra/spacelift init -backend=false -input=false -no-color -lockfile=readonly
 tofu -chdir=infra/spacelift test -no-color
+tofu -chdir=infra/aws/general init -backend=false -input=false -no-color -lockfile=readonly
+tofu -chdir=infra/aws/general test -no-color
 tofu -chdir=infra/aws/tools init -backend=false -input=false -no-color -lockfile=readonly
 tofu -chdir=infra/aws/tools test -no-color
 """

@@ -71,6 +71,32 @@ run "only_sites_leave_the_shared_integration" {
   }
 }
 
+run "shared_trust_uses_combined_attachments" {
+  command = apply
+
+  override_resource {
+    target = spacelift_aws_integration.oconnordev
+    values = { id = "shared" }
+  }
+
+  assert {
+    condition = (
+      toset(keys(data.spacelift_aws_integration_attachment_external_id.shared)) == toset(["general", "production", "security", "tools"]) &&
+      alltrue([
+        for key, id in data.spacelift_aws_integration_attachment_external_id.shared :
+        id.stack_id == spacelift_stack.accounts[key].id && id.integration_id == "shared" &&
+        id.read && id.write && spacelift_aws_integration_attachment.accounts[key].integration_id == id.integration_id
+      ]) &&
+      spacelift_environment_variable.general_spacelift_external_ids.stack_id == spacelift_stack.accounts["general"].id &&
+      spacelift_environment_variable.general_spacelift_external_ids.name == "TF_VAR_spacelift_external_ids" &&
+      jsondecode(spacelift_environment_variable.general_spacelift_external_ids.value) == [
+        for key in ["general", "production", "security", "tools"] : data.spacelift_aws_integration_attachment_external_id.shared[key].external_id
+      ]
+    )
+    error_message = "GENERAL must receive exactly the four native IDs for the shared read/write attachments."
+  }
+}
+
 run "drumroll_phase_credentials" {
   command = apply
 
