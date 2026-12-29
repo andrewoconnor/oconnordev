@@ -1,5 +1,5 @@
 output "project_id" {
-  description = "Verified existing Google project ID."
+  description = "Verified Google project ID."
   value       = google_project.google_auth.project_id
 }
 
