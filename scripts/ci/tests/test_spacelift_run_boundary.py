@@ -12,7 +12,7 @@ class RunBoundaryTests(unittest.TestCase):
     def test_only_tracked_master_reaches_init(self):
         self.check_gate("main.tf", "trusted_init", previews=False)
 
-    def test_sites_allow_branch_previews(self):
+    def test_sites_and_google_auth_allow_branch_previews(self):
         self.check_gate("stacks.tf", "preview_init", previews=True)
 
     def check_gate(self, filename, name, *, previews):

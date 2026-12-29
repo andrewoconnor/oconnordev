@@ -1,10 +1,10 @@
 locals {
   preview_init = {
-    for key in ["drumrollworld", "oconnordev"] : key => <<-SH
+    for key in ["drumrollworld", "oconnordev", "gcp_google_auth"] : key => <<-SH
       case "$TF_VAR_spacelift_run_type" in
         TRACKED) [ "$TF_VAR_spacelift_commit_branch" = master ] || exit 1 ;;
         PROPOSED) [ -n "$TF_VAR_spacelift_commit_branch" ] && [ "$TF_VAR_spacelift_commit_branch" != master ] || exit 1 ;;
-        *) echo '${local.phase_sites[key].label} requires a branch preview or a tracked run on master.' >&2; exit 1 ;;
+        *) echo '${key == "gcp_google_auth" ? "Google Auth" : local.phase_sites[key].label} requires a branch preview or a tracked run on master.' >&2; exit 1 ;;
       esac
     SH
   }

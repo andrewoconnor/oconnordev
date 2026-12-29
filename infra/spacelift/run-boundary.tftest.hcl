@@ -22,7 +22,6 @@ run "privileged_stacks_require_tracked_master" {
         [
           spacelift_stack.oconnordev,
           spacelift_stack.github_repository_config[0],
-          spacelift_stack.gcp_google_auth,
         ],
         [for key, stack in spacelift_stack.accounts : stack if !contains(["drumrollworld", "oconnordev"], key)]
         ) : (
@@ -31,6 +30,23 @@ run "privileged_stacks_require_tracked_master" {
       )
     ])
     error_message = "Privileged stacks must enforce the master gate outside the checkout."
+  }
+}
+
+run "gcp_previews_keep_tracked_applies" {
+  command = plan
+
+  assert {
+    condition = (
+      spacelift_stack.gcp_google_auth.branch == "master" &&
+      !spacelift_stack.gcp_google_auth.autodeploy &&
+      !spacelift_stack.gcp_google_auth.allow_run_promotion &&
+      !spacelift_stack.gcp_google_auth.terraform_external_state_access &&
+      contains(spacelift_stack.gcp_google_auth.labels, "feature:ignore_runtime_config") &&
+      spacelift_stack.gcp_google_auth.before_init == tolist([chomp(local.preview_init["gcp_google_auth"])]) &&
+      spacelift_stack.gcp_google_auth.before_apply == tolist([chomp(local.trusted_init)])
+    )
+    error_message = "Google Auth previews require private state and tracked master before apply."
   }
 }
 

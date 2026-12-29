@@ -6,7 +6,7 @@ Use this runbook for new stack bootstraps and state-sensitive AWS changes. The c
 
 Keep pull requests set to **Collaborators only** under GitHub Settings → General → Features. The required validation workflow checks the repository setting on pull requests to `master`, not continuously. Keep Spacelift's default [fork exclusion](https://docs.spacelift.io/concepts/policy/push-policy#allow-forks); do not enable `allow_fork`.
 
-All stacks ignore repository runtime configuration and disable run promotion and automatic applies. OpenTofu initialization requires `TRACKED` on `master` except for the site previews below. The hook stops OpenTofu, not credential issuance. Review all code before merging.
+All stacks ignore repository runtime configuration and disable run promotion and automatic applies. OpenTofu initialization requires `TRACKED` on `master` except for the branch previews below. The hook stops OpenTofu, not credential issuance. Review all code before merging.
 
 The guard also rejects `TASK`, `TESTING`, `PARSE` and `DESTROY`, even on `master`. This does not prevent a tracked apply from deleting resources. For an intentional teardown, the owner must review and apply a temporary exception allowing `DESTROY` on `master` only for the target stack, then restore the guard if the stack remains. Stack deletion protection is separate.
 
@@ -16,9 +16,11 @@ GENERAL's `role/spacelift` trusts only the native external IDs for the GENERAL, 
 
 Before changing trust, confirm independent administrator access to GENERAL. Apply `oconnordev` first and compare `TF_VAR_spacelift_external_ids` on `oconnordev-general` with the four native attachment IDs. Discard stale runs and review a fresh GENERAL plan before approving the trust update. Verify new tracked runs for all four stacks; an existing session cannot prove new assumptions work. If locked out, use independent GENERAL access to restore the verified exact IDs, then reconcile the configuration.
 
-### Site previews and phase credentials
+### Branch previews and credentials
 
-Only `drumrollworld` and `oconnordev-resume` also accept `PROPOSED` runs with a nonempty branch other than `master`. A same-repository push can start a preview before a PR opens. Preview code can read the site's state, dependency inputs and temporary planning credentials. Keep secrets, Spacelift role bindings and external state access off both stacks.
+Only `drumrollworld`, `oconnordev-resume` and `oconnordev-gcp-google-auth` also accept `PROPOSED` runs with a nonempty branch other than `master`. A same-repository push can start a preview before a PR opens. Preview code can read the stack's state, dependency inputs and temporary planning credentials. Keep secrets, Spacelift role bindings and external state access off all three stacks.
+
+Google Auth uses the same native service account for both phases. Keep its [Google IAM grants](gcp-google-auth-discovery.md) read-only: previews can read project IAM membership, federation configuration and service account metadata. Applies require tracked `master` and manual approval. Before expanding access or activating federated credentials, restore `local.trusted_init` for `before_init` in `infra/spacelift/gcp-google-auth.tf` and discard stale runs.
 
 Each site uses direct PRODUCTION credentials and verifies its read-only STS identity before planning. Applies require a manually approved tracked `master` run and the site's separate writer identity. Each role trusts only its own native attachment's external ID. Never grant the planner administrator access or role chaining.
 
