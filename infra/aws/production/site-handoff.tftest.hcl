@@ -1,5 +1,12 @@
 # Exercise the production workload HCL offline, without credentials or apply.
 mock_provider "aws" {
+  mock_resource "aws_sns_topic_subscription" {
+    defaults = {
+      pending_confirmation           = false
+      confirmation_was_authenticated = true
+    }
+  }
+
   mock_resource "aws_sns_topic" {
     defaults = {
       arn = "arn:aws:sns:us-east-1:767397796791:oconnordev-alerts"
@@ -401,4 +408,43 @@ run "reject_production_same_integration" {
     }
   }
   expect_failures = [var.production_trust]
+}
+
+run "pending_alert_email" {
+  command = plan
+
+  plan_options {
+    target = [aws_sns_topic_subscription.alerts_email]
+  }
+
+  override_resource {
+    target = aws_sns_topic_subscription.alerts_email
+    values = {
+      pending_confirmation           = true
+      confirmation_was_authenticated = false
+    }
+  }
+
+  assert {
+    condition     = aws_sns_topic_subscription.alerts_email.endpoint == "andrew@oconnor.dev" && aws_sns_topic_subscription.alerts_email.protocol == "email"
+    error_message = "Send alerts only to the designated email endpoint."
+  }
+}
+
+run "protect_alert_email" {
+  command = plan
+
+  plan_options {
+    target = [aws_sns_topic_subscription.alerts_email]
+  }
+
+  override_resource {
+    target = aws_sns_topic_subscription.alerts_email
+    values = {
+      pending_confirmation           = false
+      confirmation_was_authenticated = false
+    }
+  }
+
+  expect_failures = [aws_sns_topic_subscription.alerts_email]
 }
