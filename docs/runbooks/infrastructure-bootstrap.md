@@ -12,19 +12,19 @@ The guard also rejects `TASK`, `TESTING`, `PARSE` and `DESTROY`, even on `master
 
 ### Shared AWS administrator trust
 
-GENERAL, SECURITY and TOOLS use the shared GENERAL administrator for both phases. The GENERAL role trusts only their exact combined read/write IDs. Keep these stacks and PRODUCTION restricted to tracked `master`.
+GENERAL, SECURITY and TOOLS use the shared GENERAL administrator for both phases. The GENERAL role trusts only their exact combined read/write IDs. Keep these stacks restricted to tracked `master`.
 
 Before changing trust, confirm independent administrator access to GENERAL. Apply `oconnordev` first and compare `TF_VAR_spacelift_external_ids` on `oconnordev-general` with the native IDs. Discard stale runs and review a fresh GENERAL plan before approving the trust update. Verify fresh tracked runs for each attached stack. If locked out, use independent GENERAL access to restore the verified exact IDs and reconcile the configuration.
 
 ### PRODUCTION phase credentials
 
-PRODUCTION uses direct credentials with an account restriction and verifies the STS identity before planning and applying. The reader can inspect DNS records, subscription metadata and IAM policies. Review its resource ARNs when replacing resources. Never grant it role chaining. The administrator trusts only the Spacelift service account with the exact native PRODUCTION apply ID. Confirm independent PRODUCTION recovery access before changing trust.
+PRODUCTION uses direct credentials with an account restriction and verifies the STS identity before planning and applying. The reader can inspect the entire `oconnor.dev` zone, SNS subscription details, IAM and KMS policies, and the MCP origin. Keep authenticated unsubscribe enabled. Review its resource ARNs when replacing resources. Never grant it role chaining. The administrator trusts only the Spacelift service account with the exact native PRODUCTION apply ID. Confirm independent PRODUCTION recovery access before changing trust.
 
 Keep `TF_VAR_enable_production_apply=true` on `oconnordev` for writes. To suspend writes, set it to false and apply the reviewed detachment. Verify `Verified PRODUCTION plan identity` and `Verified PRODUCTION apply identity` on a fresh tracked run when changing credentials.
 
 ### Branch previews and credentials
 
-Only `drumrollworld`, `oconnordev-resume` and `oconnordev-gcp-google-auth` also accept `PROPOSED` runs with a nonempty branch other than `master`. A same-repository push can start a preview before a PR opens. Preview code can read the stack's state, dependency inputs and temporary planning credentials. Keep secrets, Spacelift role bindings and external state access off all three stacks.
+Only `drumrollworld`, `oconnordev-resume`, `oconnordev-production` and `oconnordev-gcp-google-auth` also accept `PROPOSED` runs with a nonempty branch other than `master`. A same-repository push can start a preview before a PR opens. Preview code can read the stack's state, dependency inputs and temporary planning credentials. Keep secrets, Spacelift role bindings and external state access off all four stacks.
 
 Google Auth uses the same native service account for both phases. Keep its [Google IAM grants](gcp-google-auth-discovery.md) read-only: previews can read project IAM membership, federation configuration and service account metadata. Applies require tracked `master` and manual approval. Before expanding access or activating federated credentials, restore `local.trusted_init` for `before_init` in `infra/spacelift/gcp-google-auth.tf` and discard stale runs.
 
@@ -36,7 +36,7 @@ Keep `TF_VAR_enable_resume_apply=true` and `TF_VAR_enable_drumroll_apply=true` o
 
 ## Stack apply order
 
-1. Apply `infra/spacelift` first to create or update the managed stack graph and AWS integration. The four organization account stacks assume their account's `role/spacelift`; each site uses its own PRODUCTION roles.
+1. Apply `infra/spacelift` first to create or update the managed stack graph and AWS integration. PRODUCTION and both sites use separate planning and applying roles.
 2. Apply `infra/aws/general` before `infra/aws/security`. For a fresh General stack with none of the gated audit resources in state, follow the audit enablement procedure below.
 3. Apply `infra/aws/security` and verify the CloudTrail and Config destination buckets and policies before enabling the General audit writers.
 4. Apply `infra/aws/tools` after Security; its AWS target consumes the Security gateway URL and ARN through Spacelift references. Apply `infra/aws/production` after TOOLS because the production CloudFront endpoint consumes the TOOLS output. Keep PRODUCTION's `TF_VAR_hermes_gateway_origin_hostname` wired from TOOLS's `tools_gateway_origin_hostname`; if that dependency is missing, gated CloudFront resources can plan for deletion.

@@ -23,7 +23,7 @@ run "privileged_stacks_require_tracked_master" {
           spacelift_stack.oconnordev,
           spacelift_stack.github_repository_config[0],
         ],
-        [for key, stack in spacelift_stack.accounts : stack if !contains(["drumrollworld", "oconnordev"], key)]
+        [for key, stack in spacelift_stack.accounts : stack if !contains(["drumrollworld", "oconnordev", "production"], key)]
         ) : (
         stack.branch == "master" && !stack.autodeploy && !stack.allow_run_promotion &&
         contains(stack.labels, "feature:ignore_runtime_config") && stack.before_init == tolist([chomp(local.trusted_init)])
@@ -50,12 +50,12 @@ run "gcp_previews_keep_tracked_applies" {
   }
 }
 
-run "site_previews_keep_tracked_applies" {
+run "aws_previews_keep_tracked_applies" {
   command = plan
 
   assert {
     condition = alltrue([
-      for key in ["drumrollworld", "oconnordev"] : (
+      for key in ["drumrollworld", "oconnordev", "production"] : (
         spacelift_stack.accounts[key].branch == "master" &&
         !spacelift_stack.accounts[key].autodeploy &&
         !spacelift_stack.accounts[key].allow_run_promotion &&
@@ -66,7 +66,7 @@ run "site_previews_keep_tracked_applies" {
         spacelift_stack.accounts[key].before_apply == tolist([chomp(local.trusted_init), chomp(local.phase_identity[key].apply)])
       )
     ])
-    error_message = "Both sites must preview with private state and a verified reader, and require tracked master and the writer before apply."
+    error_message = "Both sites and PRODUCTION must preview with private state and a verified reader, and require tracked master and the writer before apply."
   }
 }
 
@@ -303,13 +303,13 @@ run "production_phase_credentials" {
       spacelift_aws_integration_attachment.production_apply[0].stack_id == spacelift_stack.accounts["production"].id &&
       !spacelift_aws_integration_attachment.production_apply[0].read && spacelift_aws_integration_attachment.production_apply[0].write &&
       !spacelift_stack.accounts["production"].terraform_external_state_access &&
-      spacelift_stack.accounts["production"].before_init == tolist([chomp(local.trusted_init)]) &&
+      spacelift_stack.accounts["production"].before_init == tolist([chomp(local.preview_init["production"])]) &&
       length(spacelift_stack.accounts["production"].before_plan) == 1 &&
       strcontains(spacelift_stack.accounts["production"].before_plan[0], "arn:aws:sts::767397796791:assumed-role/spacelift-production-plan/?*") &&
       length(spacelift_stack.accounts["production"].before_apply) == 2 &&
       spacelift_stack.accounts["production"].before_apply[0] == chomp(local.trusted_init) &&
       strcontains(spacelift_stack.accounts["production"].before_apply[1], "arn:aws:sts::767397796791:assumed-role/spacelift/?*")
     )
-    error_message = "Require direct phase credentials and tracked-master-only PRODUCTION runs."
+    error_message = "Require direct phase credentials and tracked-master-only PRODUCTION applies."
   }
 }

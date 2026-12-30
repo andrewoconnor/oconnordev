@@ -1,6 +1,6 @@
 locals {
   preview_init = {
-    for key in ["drumrollworld", "oconnordev", "gcp_google_auth"] : key => <<-SH
+    for key in ["drumrollworld", "oconnordev", "production", "gcp_google_auth"] : key => <<-SH
       case "$TF_VAR_spacelift_run_type" in
         TRACKED) [ "$TF_VAR_spacelift_commit_branch" = master ] || exit 1 ;;
         PROPOSED) [ -n "$TF_VAR_spacelift_commit_branch" ] && [ "$TF_VAR_spacelift_commit_branch" != master ] || exit 1 ;;
