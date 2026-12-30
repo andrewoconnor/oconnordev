@@ -39,15 +39,8 @@ resource "aws_iam_role" "production_plan" {
 resource "aws_iam_role" "spacelift" {
   name = "spacelift"
   assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Effect    = "Allow"
-        Action    = "sts:AssumeRole"
-        Principal = { AWS = "arn:aws:iam::${local.accounts["GENERAL"]}:role/spacelift" }
-      },
-      local.production_phase_trust.apply
-    ]
+    Version   = "2012-10-17"
+    Statement = [local.production_phase_trust.apply]
   })
 }
 

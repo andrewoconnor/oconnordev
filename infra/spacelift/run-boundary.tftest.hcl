@@ -97,19 +97,19 @@ run "shared_trust_uses_combined_attachments" {
 
   assert {
     condition = (
-      toset(keys(data.spacelift_aws_integration_attachment_external_id.shared)) == toset(["general", "production", "security", "tools"]) &&
+      toset(keys(data.spacelift_aws_integration_attachment_external_id.shared)) == toset(["general", "security", "tools"]) &&
       alltrue([
         for key, id in data.spacelift_aws_integration_attachment_external_id.shared :
         id.stack_id == spacelift_stack.accounts[key].id && id.integration_id == "shared" &&
-        id.read && id.write && (key == "production" || spacelift_aws_integration_attachment.accounts[key].integration_id == id.integration_id)
+        id.read && id.write && spacelift_aws_integration_attachment.accounts[key].integration_id == id.integration_id
       ]) &&
       spacelift_environment_variable.general_spacelift_external_ids.stack_id == spacelift_stack.accounts["general"].id &&
       spacelift_environment_variable.general_spacelift_external_ids.name == "TF_VAR_spacelift_external_ids" &&
       jsondecode(spacelift_environment_variable.general_spacelift_external_ids.value) == [
-        for key in ["general", "production", "security", "tools"] : data.spacelift_aws_integration_attachment_external_id.shared[key].external_id
+        for key in ["general", "security", "tools"] : data.spacelift_aws_integration_attachment_external_id.shared[key].external_id
       ]
     )
-    error_message = "GENERAL must receive exactly the four native IDs for the shared read/write attachments."
+    error_message = "GENERAL must receive exactly the three native IDs for the shared read/write attachments."
   }
 }
 

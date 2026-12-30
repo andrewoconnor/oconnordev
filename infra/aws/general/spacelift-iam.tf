@@ -36,10 +36,10 @@ resource "aws_iam_role" "spacelift" {
         var.spacelift_account_id == "324880187172" &&
         can(regex("^[0-9A-HJKMNP-TV-Z]{26}$", var.spacelift_integration_id)) &&
         var.spacelift_external_ids == tolist([
-          for key in ["general", "production", "security", "tools"] : "andrewoconnor@${var.spacelift_integration_id}@oconnordev-${key}@write"
+          for key in ["general", "security", "tools"] : "andrewoconnor@${var.spacelift_integration_id}@oconnordev-${key}@write"
         ])
       )
-      error_message = "Require the four shared read/write attachment IDs in stack order from the expected Spacelift account and integration."
+      error_message = "Require the three shared read/write attachment IDs in stack order from the expected Spacelift account and integration."
     }
   }
 }

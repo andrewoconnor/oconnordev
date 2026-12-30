@@ -345,17 +345,12 @@ run "production_phase_roles" {
         {
           Effect    = "Allow"
           Action    = "sts:AssumeRole"
-          Principal = { AWS = "arn:aws:iam::905418422177:role/spacelift" }
-        },
-        {
-          Effect    = "Allow"
-          Action    = "sts:AssumeRole"
           Principal = { AWS = "arn:aws:iam::324880187172:root" }
           Condition = { StringEquals = { "sts:ExternalId" = var.production_trust.write_external_id } }
         }
       ]
     )
-    error_message = "Keep the bootstrap path and trust only the matching native ID for each phase."
+    error_message = "Trust only the matching native ID for each phase."
   }
 
   assert {
