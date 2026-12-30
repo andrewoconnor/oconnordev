@@ -313,3 +313,55 @@ run "production_phase_credentials" {
     error_message = "Require direct phase credentials and tracked-master-only PRODUCTION applies."
   }
 }
+
+run "stage_security_phase_credentials" {
+  command = apply
+
+  override_resource {
+    target = spacelift_aws_integration.security["plan"]
+    values = { id = "security-plan" }
+  }
+  override_resource {
+    target = spacelift_aws_integration.security["apply"]
+    values = { id = "security-apply" }
+  }
+
+  override_data {
+    target = data.spacelift_aws_integration_attachment_external_id.security["plan"]
+    values = { external_id = "native-security-read" }
+  }
+  override_data {
+    target = data.spacelift_aws_integration_attachment_external_id.security["apply"]
+    values = { external_id = "native-security-write" }
+  }
+
+  assert {
+    condition = alltrue([
+      for phase in ["plan", "apply"] :
+      !spacelift_aws_integration.security[phase].autoattach_enabled &&
+      spacelift_aws_integration.security[phase].role_arn == (phase == "plan" ? "arn:aws:iam::482921124454:role/spacelift-security-plan" : "arn:aws:iam::482921124454:role/spacelift") &&
+      data.spacelift_aws_integration_attachment_external_id.security[phase].integration_id == spacelift_aws_integration.security[phase].id &&
+      data.spacelift_aws_integration_attachment_external_id.security[phase].stack_id == spacelift_stack.accounts["security"].id &&
+      data.spacelift_aws_integration_attachment_external_id.security[phase].read == (phase == "plan") &&
+      data.spacelift_aws_integration_attachment_external_id.security[phase].write == (phase == "apply")
+    ])
+    error_message = "Derive distinct native phase IDs for the actual security stack, without autoattachment."
+  }
+
+  assert {
+    condition = (
+      spacelift_environment_variable.security_trust.stack_id == spacelift_stack.accounts["security"].id &&
+      spacelift_environment_variable.security_trust.name == "TF_VAR_security_trust" &&
+      jsondecode(spacelift_environment_variable.security_trust.value) == {
+        account_id        = data.spacelift_account.current.aws_account_id
+        read_external_id  = "native-security-read"
+        write_external_id = "native-security-write"
+      } &&
+      spacelift_aws_integration_attachment.accounts["security"].integration_id == spacelift_aws_integration.oconnordev.id &&
+      spacelift_aws_integration_attachment.accounts["security"].read && spacelift_aws_integration_attachment.accounts["security"].write &&
+      spacelift_stack.accounts["security"].before_init == tolist([chomp(local.trusted_init)]) &&
+      spacelift_stack.accounts["security"].terraform_external_state_access != true
+    )
+    error_message = "Stage SECURITY trust inputs without changing the active attachment or allowing branch plans."
+  }
+}

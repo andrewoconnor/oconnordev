@@ -14,6 +14,8 @@ The guard also rejects `TASK`, `TESTING`, `PARSE` and `DESTROY`, even on `master
 
 GENERAL, SECURITY and TOOLS use the shared GENERAL administrator for both phases. The GENERAL role trusts only their exact combined read/write IDs. Keep these stacks restricted to tracked `master`.
 
+The SECURITY plan and apply integrations are unattached. `TF_VAR_security_trust` supplies their native phase IDs. The SECURITY administrator trusts both GENERAL and the native apply integration. The reader cannot assume roles; direct provider credentials are required before using it.
+
 Before changing trust, confirm independent administrator access to GENERAL. Apply `oconnordev` first and compare `TF_VAR_spacelift_external_ids` on `oconnordev-general` with the native IDs. Discard stale runs and review a fresh GENERAL plan before approving the trust update. Verify fresh tracked runs for each attached stack. If locked out, use independent GENERAL access to restore the verified exact IDs and reconcile the configuration.
 
 ### PRODUCTION phase credentials
