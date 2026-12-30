@@ -1,5 +1,12 @@
 
 mock_provider "aws" {
+  mock_resource "aws_sns_topic_subscription" {
+    defaults = {
+      pending_confirmation           = false
+      confirmation_was_authenticated = true
+    }
+  }
+
   mock_resource "aws_sns_topic" {
     defaults = {
       arn = "arn:aws:sns:us-east-1:421680664125:oconnordev-alerts"

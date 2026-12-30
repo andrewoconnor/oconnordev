@@ -12,6 +12,13 @@
 # `mock_provider` keeps this offline: no credentials, no account, no apply.
 
 mock_provider "aws" {
+  mock_resource "aws_sns_topic_subscription" {
+    defaults = {
+      pending_confirmation           = false
+      confirmation_was_authenticated = true
+    }
+  }
+
   mock_resource "aws_sns_topic" {
     defaults = {
       arn = "arn:aws:sns:us-east-1:421680664125:oconnordev-alerts"
@@ -416,4 +423,43 @@ run "schwab_is_read_only_with_owner_consent_in_agentcore_identity" {
     condition     = aws_lambda_function_url.oauth_callback.authorization_type == "NONE" && aws_lambda_permission.oauth_callback_url.function_url_auth_type == "NONE" && aws_lambda_permission.oauth_callback_invoke.invoked_via_function_url
     error_message = "The consent callback must be reachable by a browser redirect, and only through its Function URL."
   }
+}
+
+run "pending_alert_email" {
+  command = plan
+
+  plan_options {
+    target = [aws_sns_topic_subscription.alerts_email]
+  }
+
+  override_resource {
+    target = aws_sns_topic_subscription.alerts_email
+    values = {
+      pending_confirmation           = true
+      confirmation_was_authenticated = false
+    }
+  }
+
+  assert {
+    condition     = aws_sns_topic_subscription.alerts_email.endpoint == "andrew@oconnor.dev" && aws_sns_topic_subscription.alerts_email.protocol == "email"
+    error_message = "Send alerts only to the designated email endpoint."
+  }
+}
+
+run "protect_alert_email" {
+  command = plan
+
+  plan_options {
+    target = [aws_sns_topic_subscription.alerts_email]
+  }
+
+  override_resource {
+    target = aws_sns_topic_subscription.alerts_email
+    values = {
+      pending_confirmation           = false
+      confirmation_was_authenticated = false
+    }
+  }
+
+  expect_failures = [aws_sns_topic_subscription.alerts_email]
 }
