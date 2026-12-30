@@ -1,19 +1,54 @@
-data "aws_iam_policy_document" "spacelift" {
-  statement {
-    effect = "Allow"
+variable "security_trust" {
+  type = object({
+    account_id        = string
+    read_external_id  = string
+    write_external_id = string
+  })
+  nullable = false
 
-    principals {
-      type        = "AWS"
-      identifiers = ["arn:aws:iam::${local.accounts["GENERAL"]}:role/spacelift"]
-    }
-
-    actions = ["sts:AssumeRole"]
+  validation {
+    condition = try(
+      var.security_trust.account_id == "324880187172" &&
+      regex("^andrewoconnor@([0-9A-HJKMNP-TV-Z]{26})@oconnordev-security@read$", var.security_trust.read_external_id)[0] !=
+      regex("^andrewoconnor@([0-9A-HJKMNP-TV-Z]{26})@oconnordev-security@write$", var.security_trust.write_external_id)[0],
+      false
+    )
+    error_message = "Require distinct SECURITY read and write integrations from the Spacelift service account."
   }
 }
 
+locals {
+  security_phase_trust = {
+    for phase, external_id in { plan = var.security_trust.read_external_id, apply = var.security_trust.write_external_id } : phase => {
+      Effect                         = "Allow"
+      Action                         = "sts:AssumeRole"
+      Principal                      = { AWS = "arn:aws:iam::${var.security_trust.account_id}:root" }
+      Condition                      = { StringEquals = { "sts:ExternalId" = external_id } }
+    }
+  }
+}
+
+resource "aws_iam_role" "security_plan" {
+  name = "spacelift-security-plan"
+  assume_role_policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [local.security_phase_trust.plan]
+  })
+}
+
 resource "aws_iam_role" "spacelift" {
-  name               = "spacelift"
-  assume_role_policy = data.aws_iam_policy_document.spacelift.json
+  name = "spacelift"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect    = "Allow"
+        Action    = "sts:AssumeRole"
+        Principal = { AWS = "arn:aws:iam::${local.accounts["GENERAL"]}:role/spacelift" }
+      },
+      local.security_phase_trust.apply,
+    ]
+  })
 }
 
 resource "aws_iam_role_policy_attachment" "spacelift" {
