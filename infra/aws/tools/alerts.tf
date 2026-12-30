@@ -8,3 +8,16 @@ resource "aws_sns_topic_subscription" "alerts_email" {
   protocol  = "email"
   endpoint  = "andrew@oconnor.dev"
 }
+
+resource "aws_sns_topic_subscription" "alerts_backup" {
+  topic_arn = aws_sns_topic.alerts.arn
+  protocol  = "email"
+  endpoint  = "oconnor@thundermail.com"
+
+  lifecycle {
+    postcondition {
+      condition     = self.pending_confirmation || self.confirmation_was_authenticated
+      error_message = "The alert subscription was confirmed without authentication. Replace it and confirm with AuthenticateOnUnsubscribe=true."
+    }
+  }
+}
