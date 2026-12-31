@@ -20,7 +20,6 @@ mock_provider "aws" {
 }
 
 variables {
-  spacelift_run_id = "offline-test"
   security_trust = {
     account_id        = "324880187172"
     read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-security@read"
