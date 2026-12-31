@@ -1,5 +1,5 @@
 output "config_aggregator_name" {
-  description = "Name of the organization-wide Config aggregator."
+  description = "Name of the organization-wide AWS Config aggregator."
   value       = aws_config_configuration_aggregator.organization.name
 }
 
