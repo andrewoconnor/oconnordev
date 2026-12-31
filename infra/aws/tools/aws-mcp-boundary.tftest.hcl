@@ -153,6 +153,11 @@ mock_provider "archive" {}
 variables {
   # This suite isolates the pre-existing AWS/GitHub boundary, not mail activation.
   spacelift_run_id = "terraform-test"
+  tools_trust = {
+    account_id        = "324880187172"
+    read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-tools@read"
+    write_external_id = "andrewoconnor@01BBBBBBBBBBBBBBBBBBBBBBBB@oconnordev-tools@write"
+  }
   # Offline gateway fixture: explicit binding, not a claim of a live mock schema.
   github_ruleset_cedar_schema = {
     gateway_arn        = "arn:aws:bedrock-agentcore:us-east-1:421680664125:gateway/hermes-mock"
@@ -161,6 +166,205 @@ variables {
   }
 }
 
+
+run "tools_phase_roles" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_iam_role.spacelift.name == "spacelift" &&
+      aws_iam_role_policy_attachment.spacelift.role == aws_iam_role.spacelift.name &&
+      aws_iam_role_policy_attachment.spacelift.policy_arn == "arn:aws:iam::aws:policy/AdministratorAccess" &&
+      jsondecode(aws_iam_role.spacelift.assume_role_policy).Statement == [
+        {
+          Effect    = "Allow"
+          Action    = "sts:AssumeRole"
+          Principal = { AWS = "arn:aws:iam::905418422177:role/spacelift" }
+        },
+        {
+          Effect    = "Allow"
+          Action    = "sts:AssumeRole"
+          Principal = { AWS = "arn:aws:iam::324880187172:root" }
+          Condition = { StringEquals = { "sts:ExternalId" = var.tools_trust.write_external_id } }
+        }
+      ]
+    )
+    error_message = "Only GENERAL and the native TOOLS writer may assume the existing admin role."
+  }
+
+  assert {
+    condition = (
+      aws_iam_role.tools_plan.name == "spacelift-tools-plan" &&
+      jsondecode(aws_iam_role.tools_plan.assume_role_policy).Statement == [{
+        Effect    = "Allow"
+        Action    = "sts:AssumeRole"
+        Principal = { AWS = "arn:aws:iam::324880187172:root" }
+        Condition = { StringEquals = { "sts:ExternalId" = var.tools_trust.read_external_id } }
+      }]
+    )
+    error_message = "Only the native TOOLS reader may assume the plan role directly."
+  }
+}
+
+run "reject_other_account" {
+  command = plan
+  plan_options {
+    target = [aws_iam_role.tools_plan]
+  }
+  variables {
+    tools_trust = {
+      account_id        = "123456789012"
+      read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-tools@read"
+      write_external_id = "andrewoconnor@01BBBBBBBBBBBBBBBBBBBBBBBB@oconnordev-tools@write"
+    }
+  }
+  expect_failures = [var.tools_trust]
+}
+
+run "reject_other_stack" {
+  command = plan
+  plan_options {
+    target = [aws_iam_role.tools_plan]
+  }
+  variables {
+    tools_trust = {
+      account_id        = "324880187172"
+      read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-tools@read"
+      write_external_id = "andrewoconnor@01BBBBBBBBBBBBBBBBBBBBBBBB@oconnordev-production@write"
+    }
+  }
+  expect_failures = [var.tools_trust]
+}
+
+run "reject_wrong_phase" {
+  command = plan
+  plan_options {
+    target = [aws_iam_role.tools_plan]
+  }
+  variables {
+    tools_trust = {
+      account_id        = "324880187172"
+      read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-tools@write"
+      write_external_id = "andrewoconnor@01BBBBBBBBBBBBBBBBBBBBBBBB@oconnordev-tools@write"
+    }
+  }
+  expect_failures = [var.tools_trust]
+}
+
+run "reject_shared_integration" {
+  command = plan
+  plan_options {
+    target = [aws_iam_role.tools_plan]
+  }
+  variables {
+    tools_trust = {
+      account_id        = "324880187172"
+      read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-tools@read"
+      write_external_id = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-tools@write"
+    }
+  }
+  expect_failures = [var.tools_trust]
+}
+
+run "reject_wildcard" {
+  command = plan
+  plan_options {
+    target = [aws_iam_role.tools_plan]
+  }
+  variables {
+    tools_trust = {
+      account_id        = "324880187172"
+      read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-tools@read"
+      write_external_id = "andrewoconnor@*@oconnordev-tools@write"
+    }
+  }
+  expect_failures = [var.tools_trust]
+}
+
+run "tools_refresh_permissions" {
+  command = plan
+
+  variables {
+    security_logs_sink_arn = "arn:aws:oam:us-east-1:482921124454:sink/00000000-0000-0000-0000-000000000000"
+  }
+
+  plan_options {
+    target = [aws_iam_role_policy.tools_plan]
+  }
+
+  assert {
+    condition = (
+      aws_iam_role_policy.tools_plan.role == "spacelift-tools-plan" &&
+      alltrue([for st in jsondecode(aws_iam_role_policy.tools_plan.policy).Statement :
+        st.Effect == "Allow" && !can(st.NotAction) && !can(st.NotResource) && (
+          !contains(st.Resource, "*") || (
+            st.Resource == ["*"] && st.Action == ["cognito-idp:DescribeUserPoolDomain", "config:DescribeDeliveryChannels", "kms:ListAliases", "logs:DescribeLogGroups", "servicequotas:GetAWSDefaultServiceQuota"] &&
+            try(st.Condition.StringEquals["aws:RequestedRegion"], "") == "us-east-1"
+          )
+        )
+      ]) &&
+      sort(distinct(flatten([for st in jsondecode(aws_iam_role_policy.tools_plan.policy).Statement : st.Action]))) == tolist([
+        "bedrock-agentcore:GetApiKeyCredentialProvider",
+        "bedrock-agentcore:GetGateway",
+        "bedrock-agentcore:GetGatewayTarget",
+        "bedrock-agentcore:GetOauth2CredentialProvider",
+        "bedrock-agentcore:GetPolicy",
+        "bedrock-agentcore:GetPolicyEngine",
+        "bedrock-agentcore:GetWorkloadIdentity",
+        "bedrock-agentcore:ListTagsForResource",
+        "cloudwatch:DescribeAlarms",
+        "cloudwatch:ListTagsForResource",
+        "cognito-idp:AdminGetUser",
+        "cognito-idp:DescribeResourceServer",
+        "cognito-idp:DescribeUserPool",
+        "cognito-idp:DescribeUserPoolDomain",
+        "cognito-idp:GetUserPoolMfaConfig",
+        "config:DescribeConfigurationRecorderStatus",
+        "config:DescribeConfigurationRecorders",
+        "config:DescribeDeliveryChannels",
+        "ecr:DescribeRepositories",
+        "ecr:GetRepositoryPolicy",
+        "ecr:ListTagsForResource",
+        "events:DescribeEventBus",
+        "events:DescribeRule",
+        "events:ListTagsForResource",
+        "events:ListTargetsByRule",
+        "iam:GetOpenIDConnectProvider",
+        "iam:GetRole",
+        "iam:GetRolePolicy",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListRolePolicies",
+        "kms:DescribeKey",
+        "kms:GetKeyPolicy",
+        "kms:GetKeyRotationStatus",
+        "kms:ListAliases",
+        "kms:ListResourceTags",
+        "lambda:GetFunction",
+        "lambda:GetFunctionCodeSigningConfig",
+        "lambda:GetFunctionEventInvokeConfig",
+        "lambda:GetFunctionUrlConfig",
+        "lambda:GetPolicy",
+        "lambda:ListVersionsByFunction",
+        "logs:DescribeLogGroups",
+        "logs:GetDeliveryDestination",
+        "logs:GetDeliverySource",
+        "logs:ListTagsForResource",
+        "oam:GetLink",
+        "oam:ListTagsForResource",
+        "secretsmanager:DescribeSecret",
+        "secretsmanager:GetResourcePolicy",
+        "servicequotas:GetAWSDefaultServiceQuota",
+        "servicequotas:GetServiceQuota",
+        "sns:GetSubscriptionAttributes",
+        "sns:GetTopicAttributes",
+        "sns:ListTagsForResource",
+        "sqs:GetQueueAttributes",
+        "sqs:ListQueueTags",
+      ])
+    )
+    error_message = "Grant the dedicated reader only the reviewed refresh actions, with region-limited discovery."
+  }
+}
 
 run "owner_managed_cognito_clients" {
   command = plan

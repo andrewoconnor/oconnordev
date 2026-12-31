@@ -134,6 +134,11 @@ mock_provider "aws" {
 
 variables {
   spacelift_run_id = "terraform-test"
+  tools_trust = {
+    account_id        = "324880187172"
+    read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-tools@read"
+    write_external_id = "andrewoconnor@01BBBBBBBBBBBBBBBBBBBBBBBB@oconnordev-tools@write"
+  }
   github_ruleset_cedar_schema = {
     gateway_arn        = "arn:aws:bedrock-agentcore:us-east-1:421680664125:gateway/hermes-mock"
     level_entity_type  = "AgentCore::ID_8d56337199_arnawsbedrockagentcoreuseast1421680664125gatewayhermesrfltsq6ysk___github___repository_ruleset_read_Input_level"

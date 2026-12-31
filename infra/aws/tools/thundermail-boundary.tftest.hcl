@@ -140,6 +140,11 @@ mock_provider "archive" {}
 
 variables {
   spacelift_run_id = "terraform-test"
+  tools_trust = {
+    account_id        = "324880187172"
+    read_external_id  = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-tools@read"
+    write_external_id = "andrewoconnor@01BBBBBBBBBBBBBBBBBBBBBBBB@oconnordev-tools@write"
+  }
   # Offline gateway fixture: explicit binding, not a claim of a live mock schema.
   github_ruleset_cedar_schema = {
     gateway_arn        = "arn:aws:bedrock-agentcore:us-east-1:421680664125:gateway/hermes-mock"
