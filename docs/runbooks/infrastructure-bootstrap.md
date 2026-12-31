@@ -12,17 +12,17 @@ The guard also rejects `TASK`, `TESTING`, `PARSE` and `DESTROY`, even on `master
 
 ### Shared AWS administrator trust
 
-GENERAL uses its administrator for both phases and trusts the exact combined IDs for GENERAL and TOOLS. Both stacks require tracked `master` runs.
+GENERAL uses its administrator for both phases and trusts only its exact combined attachment ID. GENERAL and TOOLS require tracked `master` runs.
 
-TOOLS uses direct credentials and checks the account and role before each phase. Only the plan integration can assume `spacelift-tools-plan`. The apply integration and GENERAL can assume the TOOLS `spacelift` role. The planner can read Lambda deployment packages and configuration, Cognito user attributes, IAM policies and AgentCore metadata. It has no grants for SSM, secret values, Cognito app client descriptions, direct KMS decryption, invocation or role assumption.
+TOOLS uses direct credentials and checks the account and role before each phase. Only the plan integration can assume `spacelift-tools-plan`. Only the apply integration can assume the TOOLS `spacelift` role. The planner can read Lambda deployment packages and configuration, Cognito user attributes, IAM policies and AgentCore metadata. It has no grants for SSM, secret values, Cognito app client descriptions, direct KMS decryption, invocation or role assumption.
 
-Keep `TF_VAR_enable_tools_apply` unset on `oconnordev` until a fresh tracked TOOLS run logs `Verified TOOLS plan identity` and completes refresh. Set it to `true` and apply the controller to attach the writer. Check for `Verified TOOLS apply identity` on a fresh reviewed apply. Do not reuse runs queued before attachment changes.
+Keep `TF_VAR_enable_tools_apply=true` on `oconnordev` for writes. After credential changes, discard stale runs and verify `Verified TOOLS plan identity` and `Verified TOOLS apply identity` on a fresh tracked run.
 
 SECURITY uses direct credentials and checks its account and phase role before planning and applying. Its administrator trusts only the exact native SECURITY apply ID. Keep independent recovery access. The reader can list audit bucket object names and read IAM policies, named query text and gateway metadata. Never grant it object reads, query execution or role chaining.
 
 Keep `TF_VAR_enable_security_apply=true` on `oconnordev` for writes. After credential changes, discard stale runs and verify `Verified SECURITY plan identity` and `Verified SECURITY apply identity` on a fresh tracked run.
 
-Before changing trust, confirm independent administrator access to GENERAL. Apply `oconnordev` first and compare `TF_VAR_spacelift_external_ids` on `oconnordev-general` with the native IDs. Discard stale runs and review a fresh GENERAL plan before approving the trust update. Verify fresh tracked runs for each attached stack. If locked out, use independent GENERAL access to restore the verified exact IDs and reconcile the configuration.
+Before changing trust, confirm independent administrator access to GENERAL and TOOLS. Apply `oconnordev` first and compare `TF_VAR_spacelift_external_ids` on `oconnordev-general` with the single native GENERAL ID. Review fresh tracked plans before approving trust updates. Verify new sessions after each change. If locked out, use independent administrator access to restore the verified native trust and reconcile the configuration.
 
 ### PRODUCTION phase credentials
 

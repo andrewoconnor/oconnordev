@@ -87,7 +87,7 @@ run "only_split_stacks_leave_the_shared_integration" {
   }
 }
 
-run "shared_trust_uses_combined_attachments" {
+run "general_trust_uses_combined_attachment" {
   command = apply
 
   override_resource {
@@ -97,19 +97,17 @@ run "shared_trust_uses_combined_attachments" {
 
   assert {
     condition = (
-      toset(keys(data.spacelift_aws_integration_attachment_external_id.shared)) == toset(["general", "tools"]) &&
-      alltrue([
-        for key, id in data.spacelift_aws_integration_attachment_external_id.shared :
-        id.stack_id == spacelift_stack.accounts[key].id && id.integration_id == "shared" &&
-        id.read && id.write && (spacelift_aws_integration_attachment.accounts[key].integration_id == id.integration_id) == (key == "general")
-      ]) &&
+      data.spacelift_aws_integration_attachment_external_id.general.stack_id == spacelift_stack.accounts["general"].id &&
+      data.spacelift_aws_integration_attachment_external_id.general.integration_id == "shared" &&
+      data.spacelift_aws_integration_attachment_external_id.general.read && data.spacelift_aws_integration_attachment_external_id.general.write &&
+      spacelift_aws_integration_attachment.accounts["general"].integration_id == "shared" &&
       spacelift_environment_variable.general_spacelift_external_ids.stack_id == spacelift_stack.accounts["general"].id &&
       spacelift_environment_variable.general_spacelift_external_ids.name == "TF_VAR_spacelift_external_ids" &&
       jsondecode(spacelift_environment_variable.general_spacelift_external_ids.value) == [
-        for key in ["general", "tools"] : data.spacelift_aws_integration_attachment_external_id.shared[key].external_id
+        data.spacelift_aws_integration_attachment_external_id.general.external_id
       ]
     )
-    error_message = "Keep both native combined IDs for rollback, with only GENERAL attached."
+    error_message = "Trust only the native combined ID for GENERAL."
   }
 }
 
