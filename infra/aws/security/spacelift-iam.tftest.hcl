@@ -51,17 +51,12 @@ run "security_phase_roles" {
         {
           Effect    = "Allow"
           Action    = "sts:AssumeRole"
-          Principal = { AWS = "arn:aws:iam::905418422177:role/spacelift" }
-        },
-        {
-          Effect    = "Allow"
-          Action    = "sts:AssumeRole"
           Principal = { AWS = "arn:aws:iam::324880187172:root" }
           Condition = { StringEquals = { "sts:ExternalId" = var.security_trust.write_external_id } }
         }
       ]
     )
-    error_message = "Only GENERAL and the native SECURITY writer may assume the existing admin role."
+    error_message = "Only the native SECURITY writer may assume the existing admin role."
   }
 
   assert {

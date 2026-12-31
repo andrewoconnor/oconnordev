@@ -7,7 +7,7 @@ resource "spacelift_aws_integration" "oconnordev" {
 }
 
 data "spacelift_aws_integration_attachment_external_id" "shared" {
-  for_each = toset(["general", "security", "tools"])
+  for_each = toset(["general", "tools"])
 
   integration_id = spacelift_aws_integration.oconnordev.id
   stack_id       = spacelift_stack.accounts[each.key].id
