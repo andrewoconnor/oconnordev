@@ -378,3 +378,56 @@ run "security_phase_credentials" {
     error_message = "Require direct phase credentials and tracked-master-only SECURITY applies."
   }
 }
+
+run "stage_tools_phase_credentials" {
+  command = apply
+
+  override_resource {
+    target = spacelift_aws_integration.tools["plan"]
+    values = { id = "tools-plan" }
+  }
+  override_resource {
+    target = spacelift_aws_integration.tools["apply"]
+    values = { id = "tools-apply" }
+  }
+
+  override_data {
+    target = data.spacelift_aws_integration_attachment_external_id.tools["plan"]
+    values = { external_id = "native-tools-read" }
+  }
+  override_data {
+    target = data.spacelift_aws_integration_attachment_external_id.tools["apply"]
+    values = { external_id = "native-tools-write" }
+  }
+
+  assert {
+    condition = alltrue([
+      for phase in ["plan", "apply"] :
+      spacelift_aws_integration.tools[phase].name == "oconnordev-tools-${phase}" &&
+      !spacelift_aws_integration.tools[phase].autoattach_enabled &&
+      spacelift_aws_integration.tools[phase].role_arn == (phase == "plan" ? "arn:aws:iam::421680664125:role/spacelift-tools-plan" : "arn:aws:iam::421680664125:role/spacelift") &&
+      data.spacelift_aws_integration_attachment_external_id.tools[phase].integration_id == spacelift_aws_integration.tools[phase].id &&
+      data.spacelift_aws_integration_attachment_external_id.tools[phase].stack_id == spacelift_stack.accounts["tools"].id &&
+      data.spacelift_aws_integration_attachment_external_id.tools[phase].read == (phase == "plan") &&
+      data.spacelift_aws_integration_attachment_external_id.tools[phase].write == (phase == "apply")
+    ])
+    error_message = "Derive distinct native phase IDs for the actual tools stack, without autoattachment."
+  }
+
+  assert {
+    condition = (
+      spacelift_environment_variable.tools_trust.stack_id == spacelift_stack.accounts["tools"].id &&
+      spacelift_environment_variable.tools_trust.name == "TF_VAR_tools_trust" &&
+      jsondecode(spacelift_environment_variable.tools_trust.value) == {
+        account_id        = data.spacelift_account.current.aws_account_id
+        read_external_id  = "native-tools-read"
+        write_external_id = "native-tools-write"
+      } &&
+      spacelift_aws_integration_attachment.accounts["tools"].integration_id == spacelift_aws_integration.oconnordev.id &&
+      spacelift_aws_integration_attachment.accounts["tools"].read && spacelift_aws_integration_attachment.accounts["tools"].write &&
+      spacelift_stack.accounts["tools"].before_init == tolist([chomp(local.trusted_init)]) &&
+      spacelift_stack.accounts["tools"].terraform_external_state_access != true
+    )
+    error_message = "Stage TOOLS trust inputs without changing the active attachment or allowing branch plans."
+  }
+}
