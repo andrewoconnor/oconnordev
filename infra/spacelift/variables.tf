@@ -21,3 +21,9 @@ variable "enable_production_apply" {
   type        = bool
   default     = false
 }
+
+variable "enable_security_apply" {
+  description = "Attach the SECURITY writer only after a successful tracked refresh with the dedicated reader."
+  type        = bool
+  default     = false
+}

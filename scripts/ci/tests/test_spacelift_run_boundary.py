@@ -57,12 +57,13 @@ class RunBoundaryTests(unittest.TestCase):
                 self.assertNotRegex(path.read_text(), r"\ballow_fork\b", str(path))
 
     def test_split_stacks_use_phase_credentials_directly(self):
-        for root in ("drumrollworld", "oconnordev", "production"):
+        for root in ("drumrollworld", "oconnordev", "production", "security"):
+            target = "SECURITY" if root == "security" else "PRODUCTION"
             provider = (ROOT.parent / f"aws/{root}/providers.tf").read_text()
             self.assertNotIn("assume_role", provider)
             self.assertRegex(
                 provider,
-                r'allowed_account_ids\s*=\s*\[local.accounts\["PRODUCTION"\]\]',
+                rf'allowed_account_ids\s*=\s*\[local.accounts\["{target}"\]\]',
             )
 
     def test_phase_identity_check(self):
@@ -73,28 +74,35 @@ class RunBoundaryTests(unittest.TestCase):
             ("drumrollworld", "oconnordev-resume"),
             ("oconnordev-resume", "drumrollworld"),
             ("production", "drumrollworld"),
+            ("security", "production"),
         ):
             for phase in ("plan", "apply"):
                 self.check_identity(match[1], slug, other, phase)
 
     def check_identity(self, template, slug, other, phase):
         def expected_role(name, stage):
-            if name == "production" and stage == "apply":
+            if name in ("production", "security") and stage == "apply":
                 return "spacelift"
             return f"spacelift-{name}-{stage}"
 
+        target = "482921124454" if slug == "security" else "767397796791"
         hook = (
             template.replace("${phase}", phase)
-            .replace("${local.site_account}", "767397796791")
+            .replace("${site.account}", target)
             .replace("${site.roles[phase]}", expected_role(slug, phase))
             .replace("${site.label}", slug)
         )
         wrong = "apply" if phase == "plan" else "plan"
         for account, role, ok in (
-            ("767397796791", expected_role(slug, phase), True),
-            ("767397796791", expected_role(slug, wrong), False),
-            ("767397796791", f"spacelift-{other}-{phase}", False),
-            ("767397796791", "spacelift", slug == "production" and phase == "apply"),
+            (target, expected_role(slug, phase), True),
+            (target, expected_role(slug, wrong), False),
+            (target, f"spacelift-{other}-{phase}", False),
+            (target, "spacelift", expected_role(slug, phase) == "spacelift"),
+            (
+                "482921124454" if target == "767397796791" else "767397796791",
+                expected_role(slug, phase),
+                False,
+            ),
             ("905418422177", "spacelift", False),
             ("905418422177", expected_role(slug, phase), False),
             ("", "", False),

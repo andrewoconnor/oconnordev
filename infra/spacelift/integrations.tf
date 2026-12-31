@@ -50,22 +50,32 @@ resource "spacelift_aws_integration_attachment" "accounts" {
 locals {
   phase_stacks = {
     drumrollworld = {
+      account = local.site_account
       label   = "Drumroll"
       planner = spacelift_aws_integration.drumroll_plan.id
       roles   = { plan = "spacelift-drumrollworld-plan", apply = "spacelift-drumrollworld-apply" }
     }
     oconnordev = {
+      account = local.site_account
       label   = "Resume"
       planner = spacelift_aws_integration.resume["plan"].id
       roles   = { plan = "spacelift-oconnordev-resume-plan", apply = "spacelift-oconnordev-resume-apply" }
     }
     production = {
+      account = local.site_account
       label   = "PRODUCTION"
       planner = spacelift_aws_integration.production["plan"].id
       roles   = { plan = "spacelift-production-plan", apply = "spacelift" }
     }
+    security = {
+      account = local.security_account
+      label   = "SECURITY"
+      planner = spacelift_aws_integration.security["plan"].id
+      roles   = { plan = "spacelift-security-plan", apply = "spacelift" }
+    }
   }
-  site_account = jsondecode(file("${path.module}/../aws/accounts.json"))["PRODUCTION"]
+  security_account = jsondecode(file("${path.module}/../aws/accounts.json"))["SECURITY"]
+  site_account     = jsondecode(file("${path.module}/../aws/accounts.json"))["PRODUCTION"]
 }
 
 resource "spacelift_aws_integration" "drumroll_plan" {
@@ -204,7 +214,7 @@ resource "spacelift_aws_integration" "security" {
   for_each = toset(["plan", "apply"])
 
   name                           = "oconnordev-security-${each.key}"
-  role_arn                       = "arn:aws:iam::${jsondecode(file("${path.module}/../aws/accounts.json"))["SECURITY"]}:role/${each.key == "plan" ? "spacelift-security-plan" : "spacelift"}"
+  role_arn                       = "arn:aws:iam::${local.security_account}:role/${each.key == "plan" ? "spacelift-security-plan" : "spacelift"}"
   space_id                       = spacelift_space.oconnordev.id
   generate_credentials_in_worker = false
   autoattach_enabled             = false
@@ -228,4 +238,15 @@ resource "spacelift_environment_variable" "security_trust" {
     read_external_id  = data.spacelift_aws_integration_attachment_external_id.security["plan"].external_id
     write_external_id = data.spacelift_aws_integration_attachment_external_id.security["apply"].external_id
   })
+}
+
+resource "spacelift_aws_integration_attachment" "security_apply" {
+  count = var.enable_security_apply ? 1 : 0
+
+  integration_id = spacelift_aws_integration.security["apply"].id
+  stack_id       = spacelift_stack.accounts["security"].id
+  read           = false
+  write          = true
+
+  depends_on = [spacelift_aws_integration_attachment.accounts["security"]]
 }

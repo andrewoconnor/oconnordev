@@ -14,7 +14,7 @@ locals {
       for phase in ["plan", "apply"] : phase => <<-SH
         caller=$(aws sts get-caller-identity --region us-east-1 --query Arn --output text) || exit 1
         case "$caller" in
-          arn:aws:sts::${local.site_account}:assumed-role/${site.roles[phase]}/?*) echo "Verified ${site.label} ${phase} identity" ;;
+          arn:aws:sts::${site.account}:assumed-role/${site.roles[phase]}/?*) echo "Verified ${site.label} ${phase} identity" ;;
           *) echo "Unexpected ${site.label} ${phase} identity" >&2; exit 1 ;;
         esac
       SH

@@ -12,9 +12,11 @@ The guard also rejects `TASK`, `TESTING`, `PARSE` and `DESTROY`, even on `master
 
 ### Shared AWS administrator trust
 
-GENERAL, SECURITY and TOOLS use the shared GENERAL administrator for both phases. The GENERAL role trusts only their exact combined read/write IDs. Keep these stacks restricted to tracked `master`.
+GENERAL and TOOLS use the shared GENERAL administrator for both phases. GENERAL trusts their exact combined IDs and retains the SECURITY combined ID for rollback. Keep all three stacks restricted to tracked `master`.
 
-The SECURITY plan and apply integrations are unattached. `TF_VAR_security_trust` supplies their native phase IDs. The SECURITY administrator trusts both GENERAL and the native apply integration. The reader cannot assume roles; direct provider credentials are required before using it.
+SECURITY uses direct credentials and checks its account and phase role before planning and applying. Its administrator trusts GENERAL and the exact native SECURITY apply ID. Keep independent recovery access. The reader can list audit bucket object names and read IAM policies, named query text and gateway metadata. Never grant it object reads, query execution or role chaining.
+
+Keep `TF_VAR_enable_security_apply` off until a fresh tracked run reports `Verified SECURITY plan identity` and a clean refresh. To attach the writer, set it to `true` on `oconnordev` and review the attachment before applying. Verify `Verified SECURITY apply identity` on a new tracked run. Discard runs created before attachment changes.
 
 Before changing trust, confirm independent administrator access to GENERAL. Apply `oconnordev` first and compare `TF_VAR_spacelift_external_ids` on `oconnordev-general` with the native IDs. Discard stale runs and review a fresh GENERAL plan before approving the trust update. Verify fresh tracked runs for each attached stack. If locked out, use independent GENERAL access to restore the verified exact IDs and reconcile the configuration.
 
