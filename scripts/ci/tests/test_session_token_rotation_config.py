@@ -121,15 +121,17 @@ run "reject_{index}" {{
             self.assertRegex(alarm, r"ok_actions\s*=\s*\[aws_sns_topic\.alerts\.arn\]")
             self.assertNotRegex(alarm, r"\binsufficient_data_actions\b")
 
-    def test_gateway_m2m_access_token_lasts_one_hour_in_explicit_minutes(self):
-        gateway = (CONFIG_PATH.parent / "gateway-auth.tf").read_text()
-        client = gateway.split('resource "aws_cognito_user_pool_client" "hermes"', 1)[1]
-        self.assertRegex(client, r"access_token_validity\s*=\s*60\b")
-        self.assertRegex(
-            client, r'token_validity_units\s*\{\s*access_token\s*=\s*"minutes"\s*\}'
+    def test_cognito_clients_are_forgotten_without_destroying_them(self):
+        source = "\n".join(path.read_text() for path in CONFIG_PATH.parent.glob("*.tf"))
+        self.assertNotRegex(
+            source, r'(?:resource|data)\s+"aws_cognito_user_pool_client"'
         )
-        self.assertIn('["client_credentials"]', client)
-        self.assertNotRegex(client, r"\b(?:id|refresh)_token_validity\b")
+        for client in ("hermes", "oauth_callback"):
+            self.assertRegex(
+                source,
+                rf"removed\s*\{{\s*from\s*=\s*aws_cognito_user_pool_client\.{client}"
+                r"\s*lifecycle\s*\{\s*destroy\s*=\s*false\s*\}\s*\}",
+            )
 
     def test_http_timeout_validation_rejects_fractional_seconds(self):
         block = variable_block(

@@ -35,7 +35,7 @@ output "hermes_cognito_token_url" {
 
 output "hermes_cognito_client_id" {
   description = "Non-secret Cognito M2M app client ID."
-  value       = aws_cognito_user_pool_client.hermes.id
+  value       = local.hermes_cognito_client_id
 }
 
 output "hermes_cognito_scope" {
