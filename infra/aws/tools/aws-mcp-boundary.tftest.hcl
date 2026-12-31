@@ -162,6 +162,19 @@ variables {
 }
 
 
+run "owner_managed_cognito_clients" {
+  command = plan
+
+  assert {
+    condition = (
+      output.hermes_cognito_client_id == "addce6f5cl1dv7qbsuejv56v4" &&
+      toset(aws_bedrockagentcore_gateway.hermes.authorizer_configuration[0].custom_jwt_authorizer[0].allowed_clients) == toset([output.hermes_cognito_client_id]) &&
+      aws_lambda_function.oauth_callback.environment[0].variables.CLIENT_ID == "2cinjbb3lna49u3gu5iblsav3f"
+    )
+    error_message = "Keep the gateway restricted to the adapter and the callback bound to its own app client."
+  }
+}
+
 run "disabled_when_the_security_gateway_is_unresolved" {
   command = plan
 

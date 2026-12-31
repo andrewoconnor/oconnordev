@@ -1,4 +1,5 @@
 locals {
+  oauth_callback_client_id     = "2cinjbb3lna49u3gu5iblsav3f"
   oauth_callback_function_name = "hermes-oauth-callback"
   oauth_callback_return_url    = "${aws_lambda_function_url.oauth_callback.function_url}callback"
   oauth_callback_start_url     = "${aws_lambda_function_url.oauth_callback.function_url}start"
@@ -10,11 +11,11 @@ resource "aws_cognito_user" "owner" {
   message_action = "SUPPRESS"
 }
 
-resource "aws_cognito_user_pool_client" "oauth_callback" {
-  name                          = "hermes-oauth-callback"
-  user_pool_id                  = aws_cognito_user_pool.hermes.id
-  explicit_auth_flows           = ["ALLOW_ADMIN_USER_PASSWORD_AUTH"]
-  prevent_user_existence_errors = "ENABLED"
+removed {
+  from = aws_cognito_user_pool_client.oauth_callback
+  lifecycle {
+    destroy = false
+  }
 }
 
 data "archive_file" "oauth_callback" {
@@ -103,7 +104,7 @@ resource "aws_lambda_function" "oauth_callback" {
     variables = {
       USER_ID            = local.schwab_user_id
       USER_POOL_ID       = aws_cognito_user_pool.hermes.id
-      CLIENT_ID          = aws_cognito_user_pool_client.oauth_callback.id
+      CLIENT_ID          = local.oauth_callback_client_id
       USERNAME           = aws_cognito_user.owner.username
       LINK_KEY_PARAMETER = local.consent_link_key_parameter_name
     }

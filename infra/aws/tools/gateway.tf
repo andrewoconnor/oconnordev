@@ -108,7 +108,7 @@ resource "aws_bedrockagentcore_gateway" "hermes" {
   authorizer_configuration {
     custom_jwt_authorizer {
       discovery_url   = "${local.cognito_issuer}/.well-known/openid-configuration"
-      allowed_clients = [aws_cognito_user_pool_client.hermes.id]
+      allowed_clients = [local.hermes_cognito_client_id]
       allowed_scopes  = [aws_cognito_resource_server.hermes.scope_identifiers[0]]
 
       custom_claim {
