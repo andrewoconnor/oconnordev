@@ -4,7 +4,7 @@ variables {
   spacelift_account_id     = "324880187172"
   spacelift_integration_id = "01AAAAAAAAAAAAAAAAAAAAAAAA"
   spacelift_external_ids = [
-    for key in ["general", "security", "tools"] : "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-${key}@write"
+    for key in ["general", "tools"] : "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-${key}@write"
   ]
 }
 
@@ -22,7 +22,7 @@ run "shared_role_trust" {
       Principal = { AWS = "arn:aws:iam::324880187172:root" }
       Condition = { StringEquals = { "sts:ExternalId" = [for id in var.spacelift_external_ids : id] } }
     }]
-    error_message = "Trust only the Spacelift principal and three exact shared attachment IDs."
+    error_message = "Trust only the Spacelift principal and two exact shared attachment IDs."
   }
 }
 
@@ -35,7 +35,7 @@ run "reject_unapproved_stack" {
 
   variables {
     spacelift_external_ids = [
-      for key in ["general", "security", "resume"] : "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-${key}@write"
+      for key in ["general", "security"] : "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-${key}@write"
     ]
   }
 
