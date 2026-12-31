@@ -17,9 +17,8 @@ metadata, not API keys or token strings.
 ## API key
 
 The rotation function reads `/hermes/spacelift/api-key` from Parameter Store.
-OpenTofu creates it as a `SecureString` with the placeholder value `unset`
-through the write-only `value_wo` argument, so state never holds the key. The
-owner stores the real value: JSON containing `api_key_id` and `api_key_secret`.
+The owner creates and recovers this `SecureString` in `us-east-1` using JSON
+containing `api_key_id` and `api_key_secret`.
 To set or rotate it with TOOLS credentials:
 
 1. Run `read -rs SPACELIFT_API_KEY_JSON` and paste the JSON.

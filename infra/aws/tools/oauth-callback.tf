@@ -4,20 +4,6 @@ locals {
   oauth_callback_start_url     = "${aws_lambda_function_url.oauth_callback.function_url}start"
 }
 
-ephemeral "aws_secretsmanager_random_password" "consent_link_key" {
-  password_length     = 64
-  exclude_punctuation = true
-}
-
-resource "aws_ssm_parameter" "consent_link_key" {
-  # checkov:skip=CKV_AWS_337:The AWS-managed aws/ssm key encrypts this SecureString at no cost; a customer-managed key would add $1 a month.
-  name             = "/hermes/oauth-callback/consent-link-key"
-  description      = "HMAC key that signs Schwab consent links for the OAuth callback."
-  type             = "SecureString"
-  value_wo         = ephemeral.aws_secretsmanager_random_password.consent_link_key.random_password
-  value_wo_version = 1
-}
-
 resource "aws_cognito_user" "owner" {
   user_pool_id   = aws_cognito_user_pool.hermes.id
   username       = local.schwab_user_id
@@ -72,7 +58,7 @@ data "aws_iam_policy_document" "oauth_callback" {
     sid       = "ReadConsentLinkKey"
     effect    = "Allow"
     actions   = ["ssm:GetParameter"]
-    resources = [aws_ssm_parameter.consent_link_key.arn]
+    resources = [local.consent_link_key_parameter_arn]
   }
 
   statement {
@@ -119,7 +105,7 @@ resource "aws_lambda_function" "oauth_callback" {
       USER_POOL_ID       = aws_cognito_user_pool.hermes.id
       CLIENT_ID          = aws_cognito_user_pool_client.oauth_callback.id
       USERNAME           = aws_cognito_user.owner.username
-      LINK_KEY_PARAMETER = aws_ssm_parameter.consent_link_key.name
+      LINK_KEY_PARAMETER = local.consent_link_key_parameter_name
     }
   }
 

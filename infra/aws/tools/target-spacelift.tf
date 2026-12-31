@@ -40,21 +40,6 @@ locals {
   spacelift_required_scope = aws_cognito_resource_server.hermes.scope_identifiers[0]
 }
 
-resource "aws_ssm_parameter" "spacelift_api_key" {
-  # Owner-managed SecureString. Do not read or import its value into Terraform.
-  # checkov:skip=CKV_AWS_337:The AWS-managed aws/ssm key encrypts this SecureString at no cost; a customer-managed key would need a scoped kms:Decrypt grant and key policy.
-  name             = "/hermes/spacelift/api-key"
-  description      = "Spacelift read-only API key ID and secret as JSON; the owner provisions the value outside OpenTofu."
-  type             = "SecureString"
-  value_wo         = "unset"
-  value_wo_version = 1
-}
-
-locals {
-  spacelift_api_key_parameter_name = aws_ssm_parameter.spacelift_api_key.name
-  spacelift_api_key_parameter_arn  = aws_ssm_parameter.spacelift_api_key.arn
-}
-
 resource "aws_secretsmanager_secret" "spacelift_session_token" {
   # checkov:skip=CKV_AWS_149:Encrypted with the account's AWS-managed secrets key. A customer-managed key would need a key policy granting both the gateway execution role and the rotation function, and a key policy wrong in either direction fails the credential read at request time rather than loudly at apply.
   # checkov:skip=CKV2_AWS_57:Rotation is implemented by aws_lambda_function.spacelift_rotation on aws_cloudwatch_event_rule.spacelift_rotation, using the JWT's observed exp claim to reject stale candidates and alarm on remaining lifetime. Native Secrets Manager rotation would add a second, competing rotator for the same value.

@@ -26,9 +26,9 @@ Schwab refresh tokens expire seven days after consent. Then AgentCore Identity
 returns an authorization URL and a session URI. If Schwab rejects a stored
 token, the Lambda requests them again with `forceAuthentication`. The Lambda
 signs the session URI and an expiry time 10 minutes later with HMAC-SHA256. The
-key is the SecureString parameter `/hermes/oauth-callback/consent-link-key`,
-which `oauth-callback.tf` fills with a random value that never enters OpenTofu
-state. The Lambda returns a link to `/start` on the hosted callback
+owner creates and restores the SSM SecureString `/hermes/oauth-callback/consent-link-key`
+in TOOLS (`us-east-1`). For initial setup, generate 64 cryptographically random
+alphanumeric characters. Changing the key invalidates outstanding consent links. The Lambda returns a link to `/start` on the hosted callback
 `hermes-oauth-callback` to Hermes as a tool error.
 
 1. `/start` checks the expiry and the signature. It sets a `__Host-consent`

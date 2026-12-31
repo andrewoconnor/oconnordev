@@ -26,9 +26,8 @@ requires them to equal `tool-schemas.json`.
 
 ## Secret and permissions
 
-Terraform manages the SSM `SecureString` parameter at
-`/hermes/thundermail/app-password` with a placeholder value. Terraform never
-reads or writes the real value. Store only the dedicated app password as the
+The owner creates and recovers the SSM `SecureString` parameter
+`/hermes/thundermail/app-password` in TOOLS (`us-east-1`). Store only the dedicated app password as the
 parameter value: 1–4096 bytes with no control characters. The runtime uses it
 unchanged; do not add JSON, quotes or a trailing newline. Never put the value
 into Terraform, a build, a workflow or a chat.

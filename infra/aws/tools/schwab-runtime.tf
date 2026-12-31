@@ -54,7 +54,7 @@ data "aws_iam_policy_document" "schwab" {
     sid       = "ReadConsentLinkKey"
     effect    = "Allow"
     actions   = ["ssm:GetParameter"]
-    resources = [aws_ssm_parameter.consent_link_key.arn]
+    resources = [local.consent_link_key_parameter_arn]
   }
 
   statement {
@@ -102,7 +102,7 @@ resource "aws_lambda_function" "schwab" {
       PROVIDER_NAME      = aws_bedrockagentcore_oauth2_credential_provider.schwab.name
       RETURN_URL         = local.oauth_callback_return_url
       START_URL          = local.oauth_callback_start_url
-      LINK_KEY_PARAMETER = aws_ssm_parameter.consent_link_key.name
+      LINK_KEY_PARAMETER = local.consent_link_key_parameter_name
     }
   }
 
