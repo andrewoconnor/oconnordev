@@ -27,3 +27,9 @@ variable "enable_security_apply" {
   type        = bool
   default     = false
 }
+
+variable "enable_tools_apply" {
+  description = "Attach the TOOLS writer only after a successful tracked refresh with the dedicated reader."
+  type        = bool
+  default     = false
+}
