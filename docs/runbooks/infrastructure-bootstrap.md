@@ -12,7 +12,7 @@ The guard also rejects `TASK`, `TESTING`, `PARSE` and `DESTROY`, even on `master
 
 ### Shared AWS administrator trust
 
-GENERAL and TOOLS use the shared GENERAL administrator for both phases. GENERAL trusts only their exact combined IDs. Keep GENERAL, TOOLS and SECURITY restricted to tracked `master`.
+GENERAL and TOOLS use the shared GENERAL administrator for both phases. GENERAL trusts only their exact combined IDs. Keep GENERAL and TOOLS restricted to tracked `master`.
 
 SECURITY uses direct credentials and checks its account and phase role before planning and applying. Its administrator trusts only the exact native SECURITY apply ID. Keep independent recovery access. The reader can list audit bucket object names and read IAM policies, named query text and gateway metadata. Never grant it object reads, query execution or role chaining.
 
@@ -28,7 +28,7 @@ Keep `TF_VAR_enable_production_apply=true` on `oconnordev` for writes. To suspen
 
 ### Branch previews and credentials
 
-Only `drumrollworld`, `oconnordev-resume`, `oconnordev-production` and `oconnordev-gcp-google-auth` also accept `PROPOSED` runs with a nonempty branch other than `master`. A same-repository push can start a preview before a PR opens. Preview code can read the stack's state, dependency inputs and temporary planning credentials. Keep secrets, Spacelift role bindings and external state access off all four stacks.
+Only `drumrollworld`, `oconnordev-resume`, `oconnordev-production`, `oconnordev-security` and `oconnordev-gcp-google-auth` also accept `PROPOSED` runs with a nonempty branch other than `master`. A same-repository push can start a preview before a PR opens. Preview code can read the stack's state, dependency inputs and temporary planning credentials. Keep secrets, Spacelift role bindings and external state access off all five stacks.
 
 Google Auth uses the same native service account for both phases. Keep its [Google IAM grants](gcp-google-auth-discovery.md) read-only: previews can read project IAM membership, federation configuration and service account metadata. Applies require tracked `master` and manual approval. Before expanding access or activating federated credentials, restore `local.trusted_init` for `before_init` in `infra/spacelift/gcp-google-auth.tf` and discard stale runs.
 
