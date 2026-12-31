@@ -13,7 +13,7 @@ locals {
 }
 
 variable "spacelift_external_ids" {
-  description = "Native external IDs for the shared Spacelift read/write attachments."
+  description = "Single native external ID for the GENERAL read/write attachment."
   type        = list(string)
   nullable    = false
 }
@@ -36,10 +36,10 @@ resource "aws_iam_role" "spacelift" {
         var.spacelift_account_id == "324880187172" &&
         can(regex("^[0-9A-HJKMNP-TV-Z]{26}$", var.spacelift_integration_id)) &&
         var.spacelift_external_ids == tolist([
-          for key in ["general", "tools"] : "andrewoconnor@${var.spacelift_integration_id}@oconnordev-${key}@write"
+          "andrewoconnor@${var.spacelift_integration_id}@oconnordev-general@write"
         ])
       )
-      error_message = "Require the two shared read/write attachment IDs in stack order from the expected Spacelift account and integration."
+      error_message = "Require only the GENERAL read/write attachment ID from the expected Spacelift account and integration."
     }
   }
 }

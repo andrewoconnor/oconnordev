@@ -6,11 +6,9 @@ resource "spacelift_aws_integration" "oconnordev" {
   space_id                       = spacelift_space.oconnordev.id
 }
 
-data "spacelift_aws_integration_attachment_external_id" "shared" {
-  for_each = toset(["general", "tools"])
-
+data "spacelift_aws_integration_attachment_external_id" "general" {
   integration_id = spacelift_aws_integration.oconnordev.id
-  stack_id       = spacelift_stack.accounts[each.key].id
+  stack_id       = spacelift_stack.accounts["general"].id
   read           = true
   write          = true
 }
@@ -18,7 +16,7 @@ data "spacelift_aws_integration_attachment_external_id" "shared" {
 resource "spacelift_environment_variable" "general_spacelift_external_ids" {
   stack_id   = spacelift_stack.accounts["general"].id
   name       = "TF_VAR_spacelift_external_ids"
-  value      = jsonencode([for id in data.spacelift_aws_integration_attachment_external_id.shared : id.external_id])
+  value      = jsonencode([data.spacelift_aws_integration_attachment_external_id.general.external_id])
   write_only = false
 }
 
