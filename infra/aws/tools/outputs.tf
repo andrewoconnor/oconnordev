@@ -1,5 +1,5 @@
 output "aws_account_id" {
-  description = "AWS account ID reached by the TOOLS stack's Spacelift role."
+  description = "AWS account ID used by the TOOLS stack."
   value       = data.aws_caller_identity.current.account_id
 }
 
