@@ -134,6 +134,8 @@ class ThundermailDeliveryTests(unittest.TestCase):
         runtime = (
             ROOT / "infra/aws/tools/lambdas/thundermail_mcp/src/aws_secret.rs"
         ).read_text()
-        iac = (ROOT / "infra/aws/tools/thundermail-runtime.tf").read_text()
+        iac = (ROOT / "infra/aws/tools/owner-parameters.tf").read_text()
         path = re.search(r'pub const SECRET_PATH: &str = "([^"]+)"', runtime)[1]
-        self.assertIn(f'name             = "{path}"', iac)
+        self.assertRegex(
+            iac, rf'(?m)^\s*thundermail_parameter_name\s*=\s*"{re.escape(path)}"$'
+        )
