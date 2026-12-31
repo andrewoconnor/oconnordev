@@ -12,9 +12,11 @@ The guard also rejects `TASK`, `TESTING`, `PARSE` and `DESTROY`, even on `master
 
 ### Shared AWS administrator trust
 
-GENERAL and TOOLS use the shared GENERAL administrator for both phases. GENERAL trusts only their exact combined IDs. Keep GENERAL and TOOLS restricted to tracked `master`.
+GENERAL uses its administrator for both phases and trusts the exact combined IDs for GENERAL and TOOLS. Both stacks require tracked `master` runs.
 
-The unattached TOOLS integrations have separate native trust IDs. Only the plan integration can assume `spacelift-tools-plan`. The apply integration and GENERAL can assume the TOOLS `spacelift` role. The planner can read Lambda deployment packages and configuration, Cognito user attributes, IAM policies and AgentCore metadata. It has no grants for SSM, secret values, Cognito app client descriptions, direct KMS decryption, invocation or role assumption.
+TOOLS uses direct credentials and checks the account and role before each phase. Only the plan integration can assume `spacelift-tools-plan`. The apply integration and GENERAL can assume the TOOLS `spacelift` role. The planner can read Lambda deployment packages and configuration, Cognito user attributes, IAM policies and AgentCore metadata. It has no grants for SSM, secret values, Cognito app client descriptions, direct KMS decryption, invocation or role assumption.
+
+Keep `TF_VAR_enable_tools_apply` unset on `oconnordev` until a fresh tracked TOOLS run logs `Verified TOOLS plan identity` and completes refresh. Set it to `true` and apply the controller to attach the writer. Check for `Verified TOOLS apply identity` on a fresh reviewed apply. Do not reuse runs queued before attachment changes.
 
 SECURITY uses direct credentials and checks its account and phase role before planning and applying. Its administrator trusts only the exact native SECURITY apply ID. Keep independent recovery access. The reader can list audit bucket object names and read IAM policies, named query text and gateway metadata. Never grant it object reads, query execution or role chaining.
 

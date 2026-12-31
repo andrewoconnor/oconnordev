@@ -57,8 +57,8 @@ class RunBoundaryTests(unittest.TestCase):
                 self.assertNotRegex(path.read_text(), r"\ballow_fork\b", str(path))
 
     def test_split_stacks_use_phase_credentials_directly(self):
-        for root in ("drumrollworld", "oconnordev", "production", "security"):
-            target = "SECURITY" if root == "security" else "PRODUCTION"
+        for root in ("drumrollworld", "oconnordev", "production", "security", "tools"):
+            target = root.upper() if root in ("security", "tools") else "PRODUCTION"
             provider = (ROOT.parent / f"aws/{root}/providers.tf").read_text()
             self.assertNotIn("assume_role", provider)
             self.assertRegex(
@@ -75,17 +75,21 @@ class RunBoundaryTests(unittest.TestCase):
             ("oconnordev-resume", "drumrollworld"),
             ("production", "drumrollworld"),
             ("security", "production"),
+            ("tools", "security"),
         ):
             for phase in ("plan", "apply"):
                 self.check_identity(match[1], slug, other, phase)
 
     def check_identity(self, template, slug, other, phase):
         def expected_role(name, stage):
-            if name in ("production", "security") and stage == "apply":
+            if name in ("production", "security", "tools") and stage == "apply":
                 return "spacelift"
             return f"spacelift-{name}-{stage}"
 
-        target = "482921124454" if slug == "security" else "767397796791"
+        target = {
+            "security": "482921124454",
+            "tools": "421680664125",
+        }.get(slug, "767397796791")
         hook = (
             template.replace("${phase}", phase)
             .replace("${site.account}", target)

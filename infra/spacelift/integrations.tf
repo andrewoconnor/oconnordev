@@ -73,7 +73,14 @@ locals {
       planner = spacelift_aws_integration.security["plan"].id
       roles   = { plan = "spacelift-security-plan", apply = "spacelift" }
     }
+    tools = {
+      account = local.tools_account
+      label   = "TOOLS"
+      planner = spacelift_aws_integration.tools["plan"].id
+      roles   = { plan = "spacelift-tools-plan", apply = "spacelift" }
+    }
   }
+  tools_account    = jsondecode(file("${path.module}/../aws/accounts.json"))["TOOLS"]
   security_account = jsondecode(file("${path.module}/../aws/accounts.json"))["SECURITY"]
   site_account     = jsondecode(file("${path.module}/../aws/accounts.json"))["PRODUCTION"]
 }
@@ -255,7 +262,7 @@ resource "spacelift_aws_integration" "tools" {
   for_each = toset(["plan", "apply"])
 
   name                           = "oconnordev-tools-${each.key}"
-  role_arn                       = "arn:aws:iam::${jsondecode(file("${path.module}/../aws/accounts.json"))["TOOLS"]}:role/${each.key == "plan" ? "spacelift-tools-plan" : "spacelift"}"
+  role_arn                       = "arn:aws:iam::${local.tools_account}:role/${each.key == "plan" ? "spacelift-tools-plan" : "spacelift"}"
   space_id                       = spacelift_space.oconnordev.id
   generate_credentials_in_worker = false
   autoattach_enabled             = false
@@ -279,4 +286,15 @@ resource "spacelift_environment_variable" "tools_trust" {
     read_external_id  = data.spacelift_aws_integration_attachment_external_id.tools["plan"].external_id
     write_external_id = data.spacelift_aws_integration_attachment_external_id.tools["apply"].external_id
   })
+}
+
+resource "spacelift_aws_integration_attachment" "tools_apply" {
+  count = var.enable_tools_apply ? 1 : 0
+
+  integration_id = spacelift_aws_integration.tools["apply"].id
+  stack_id       = spacelift_stack.accounts["tools"].id
+  read           = false
+  write          = true
+
+  depends_on = [spacelift_aws_integration_attachment.accounts["tools"]]
 }
