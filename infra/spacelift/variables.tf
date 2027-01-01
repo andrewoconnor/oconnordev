@@ -33,3 +33,9 @@ variable "enable_tools_apply" {
   type        = bool
   default     = false
 }
+
+variable "enable_general_apply" {
+  description = "Attach the GENERAL writer only after a successful tracked refresh with the dedicated reader."
+  type        = bool
+  default     = false
+}

@@ -70,24 +70,24 @@ run "aws_previews_keep_tracked_applies" {
   }
 }
 
-run "only_split_stacks_leave_the_shared_integration" {
+run "aws_stacks_use_read_only_planners" {
   command = plan
 
   assert {
-    condition     = length(spacelift_aws_integration_attachment.drumroll_apply) == 0 && length(spacelift_aws_integration_attachment.resume_apply) == 0 && length(spacelift_aws_integration_attachment.production_apply) == 0 && length(spacelift_aws_integration_attachment.security_apply) == 0 && length(spacelift_aws_integration_attachment.tools_apply) == 0
+    condition     = length(spacelift_aws_integration_attachment.drumroll_apply) == 0 && length(spacelift_aws_integration_attachment.resume_apply) == 0 && length(spacelift_aws_integration_attachment.production_apply) == 0 && length(spacelift_aws_integration_attachment.security_apply) == 0 && length(spacelift_aws_integration_attachment.tools_apply) == 0 && length(spacelift_aws_integration_attachment.general_apply) == 0
     error_message = "Do not attach a writer before its trust is provisioned."
   }
 
   assert {
     condition = alltrue([
-      for key, attachment in spacelift_aws_integration_attachment.accounts :
-      attachment.read && attachment.write == !contains(["drumrollworld", "oconnordev", "production", "security", "tools"], key)
+      for attachment in spacelift_aws_integration_attachment.accounts :
+      attachment.read && !attachment.write
     ])
-    error_message = "Only GENERAL may retain a combined attachment."
+    error_message = "Every AWS planner must be read-only."
   }
 }
 
-run "general_trust_uses_combined_attachment" {
+run "general_combined_trust_input" {
   command = apply
 
   override_resource {
@@ -100,14 +100,13 @@ run "general_trust_uses_combined_attachment" {
       data.spacelift_aws_integration_attachment_external_id.general.stack_id == spacelift_stack.accounts["general"].id &&
       data.spacelift_aws_integration_attachment_external_id.general.integration_id == "shared" &&
       data.spacelift_aws_integration_attachment_external_id.general.read && data.spacelift_aws_integration_attachment_external_id.general.write &&
-      spacelift_aws_integration_attachment.accounts["general"].integration_id == "shared" &&
       spacelift_environment_variable.general_spacelift_external_ids.stack_id == spacelift_stack.accounts["general"].id &&
       spacelift_environment_variable.general_spacelift_external_ids.name == "TF_VAR_spacelift_external_ids" &&
       jsondecode(spacelift_environment_variable.general_spacelift_external_ids.value) == [
         data.spacelift_aws_integration_attachment_external_id.general.external_id
       ]
     )
-    error_message = "Trust only the native combined ID for GENERAL."
+    error_message = "Preserve the exact combined ID for GENERAL recovery."
   }
 }
 
@@ -148,7 +147,7 @@ run "drumroll_phase_credentials" {
       spacelift_aws_integration_attachment.drumroll_apply[0].stack_id == spacelift_stack.accounts["drumrollworld"].id &&
       !spacelift_aws_integration_attachment.drumroll_apply[0].read && spacelift_aws_integration_attachment.drumroll_apply[0].write &&
       !spacelift_aws_integration.drumroll_apply.autoattach_enabled &&
-      length(spacelift_aws_integration_attachment.resume_apply) == 0 && length(spacelift_aws_integration_attachment.production_apply) == 0 && length(spacelift_aws_integration_attachment.security_apply) == 0 && length(spacelift_aws_integration_attachment.tools_apply) == 0 &&
+      length(spacelift_aws_integration_attachment.resume_apply) == 0 && length(spacelift_aws_integration_attachment.production_apply) == 0 && length(spacelift_aws_integration_attachment.security_apply) == 0 && length(spacelift_aws_integration_attachment.tools_apply) == 0 && length(spacelift_aws_integration_attachment.general_apply) == 0 &&
       strcontains(spacelift_stack.accounts["drumrollworld"].before_plan[0], "spacelift-drumrollworld-plan/?*") &&
       strcontains(spacelift_stack.accounts["drumrollworld"].before_apply[1], "spacelift-drumrollworld-apply/?*") &&
       spacelift_stack.accounts["drumrollworld"].before_plan == tolist([chomp(local.phase_identity["drumrollworld"].plan)]) &&
@@ -158,7 +157,7 @@ run "drumroll_phase_credentials" {
       !data.spacelift_aws_integration_attachment_external_id.drumroll["read"].write &&
       !data.spacelift_aws_integration_attachment_external_id.drumroll["write"].read &&
       data.spacelift_aws_integration_attachment_external_id.drumroll["write"].write &&
-      alltrue([for key, attachment in spacelift_aws_integration_attachment.accounts : attachment.integration_id == "shared" if !contains(["drumrollworld", "oconnordev", "production", "security", "tools"], key)])
+      alltrue([for attachment in spacelift_aws_integration_attachment.accounts : attachment.integration_id != "shared"])
     )
     error_message = "Use dedicated, mutually exclusive Drumroll attachments only on the site stack."
   }
@@ -445,9 +444,8 @@ run "tools_phase_credentials" {
 run "general_phase_credentials" {
   command = apply
 
-  override_resource {
-    target = spacelift_aws_integration.oconnordev
-    values = { id = "combined" }
+  variables {
+    enable_general_apply = true
   }
 
   override_resource {
@@ -492,10 +490,20 @@ run "general_phase_credentials" {
         read_external_id  = "native-general-read"
         write_external_id = "native-general-write"
       } &&
-      spacelift_aws_integration_attachment.accounts["general"].integration_id == "combined" &&
-      spacelift_aws_integration_attachment.accounts["general"].read && spacelift_aws_integration_attachment.accounts["general"].write &&
-      spacelift_stack.accounts["general"].before_init == tolist([chomp(local.trusted_init)])
+      spacelift_aws_integration_attachment.accounts["general"].integration_id == "general-plan" &&
+      spacelift_aws_integration_attachment.accounts["general"].stack_id == spacelift_stack.accounts["general"].id &&
+      spacelift_aws_integration_attachment.accounts["general"].read && !spacelift_aws_integration_attachment.accounts["general"].write &&
+      spacelift_aws_integration_attachment.general_apply[0].integration_id == "general-apply" &&
+      spacelift_aws_integration_attachment.general_apply[0].stack_id == spacelift_stack.accounts["general"].id &&
+      !spacelift_aws_integration_attachment.general_apply[0].read && spacelift_aws_integration_attachment.general_apply[0].write &&
+      !spacelift_stack.accounts["general"].terraform_external_state_access &&
+      spacelift_stack.accounts["general"].before_init == tolist([chomp(local.trusted_init)]) &&
+      length(spacelift_stack.accounts["general"].before_plan) == 1 &&
+      strcontains(spacelift_stack.accounts["general"].before_plan[0], "arn:aws:sts::905418422177:assumed-role/spacelift-general-plan/?*") &&
+      length(spacelift_stack.accounts["general"].before_apply) == 2 &&
+      spacelift_stack.accounts["general"].before_apply[0] == chomp(local.trusted_init) &&
+      strcontains(spacelift_stack.accounts["general"].before_apply[1], "arn:aws:sts::905418422177:assumed-role/spacelift/?*")
     )
-    error_message = "Stage GENERAL phase IDs without switching the combined attachment or enabling branch previews."
+    error_message = "Require direct phase credentials and tracked-master-only GENERAL applies."
   }
 }
