@@ -441,3 +441,61 @@ run "tools_phase_credentials" {
     error_message = "Require direct phase credentials and tracked-master-only TOOLS applies."
   }
 }
+
+run "general_phase_credentials" {
+  command = apply
+
+  override_resource {
+    target = spacelift_aws_integration.oconnordev
+    values = { id = "combined" }
+  }
+
+  override_resource {
+    target = spacelift_aws_integration.general["plan"]
+    values = { id = "general-plan" }
+  }
+  override_resource {
+    target = spacelift_aws_integration.general["apply"]
+    values = { id = "general-apply" }
+  }
+
+  override_data {
+    target = data.spacelift_aws_integration_attachment_external_id.general_phase["plan"]
+    values = { external_id = "native-general-read" }
+  }
+  override_data {
+    target = data.spacelift_aws_integration_attachment_external_id.general_phase["apply"]
+    values = { external_id = "native-general-write" }
+  }
+
+  assert {
+    condition = alltrue([
+      for phase in ["plan", "apply"] :
+      spacelift_aws_integration.general[phase].name == "oconnordev-general-${phase}" &&
+      !spacelift_aws_integration.general[phase].generate_credentials_in_worker &&
+      !spacelift_aws_integration.general[phase].autoattach_enabled &&
+      spacelift_aws_integration.general[phase].role_arn == (phase == "plan" ? "arn:aws:iam::905418422177:role/spacelift-general-plan" : "arn:aws:iam::905418422177:role/spacelift") &&
+      data.spacelift_aws_integration_attachment_external_id.general_phase[phase].integration_id == spacelift_aws_integration.general[phase].id &&
+      data.spacelift_aws_integration_attachment_external_id.general_phase[phase].stack_id == spacelift_stack.accounts["general"].id &&
+      data.spacelift_aws_integration_attachment_external_id.general_phase[phase].read == (phase == "plan") &&
+      data.spacelift_aws_integration_attachment_external_id.general_phase[phase].write == (phase == "apply")
+    ])
+    error_message = "Derive distinct native phase IDs for the actual general stack, without autoattachment."
+  }
+
+  assert {
+    condition = (
+      spacelift_environment_variable.general_trust.stack_id == spacelift_stack.accounts["general"].id &&
+      spacelift_environment_variable.general_trust.name == "TF_VAR_general_trust" &&
+      jsondecode(spacelift_environment_variable.general_trust.value) == {
+        account_id        = data.spacelift_account.current.aws_account_id
+        read_external_id  = "native-general-read"
+        write_external_id = "native-general-write"
+      } &&
+      spacelift_aws_integration_attachment.accounts["general"].integration_id == "combined" &&
+      spacelift_aws_integration_attachment.accounts["general"].read && spacelift_aws_integration_attachment.accounts["general"].write &&
+      spacelift_stack.accounts["general"].before_init == tolist([chomp(local.trusted_init)])
+    )
+    error_message = "Stage GENERAL phase IDs without switching the combined attachment or enabling branch previews."
+  }
+}

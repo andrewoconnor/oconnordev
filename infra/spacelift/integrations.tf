@@ -1,7 +1,7 @@
 resource "spacelift_aws_integration" "oconnordev" {
   name = "oconnordev"
 
-  role_arn                       = "arn:aws:iam::${jsondecode(file("${path.module}/../aws/accounts.json"))["GENERAL"]}:role/spacelift"
+  role_arn                       = "arn:aws:iam::${local.general_account}:role/spacelift"
   generate_credentials_in_worker = false
   space_id                       = spacelift_space.oconnordev.id
 }
@@ -78,6 +78,7 @@ locals {
       roles   = { plan = "spacelift-tools-plan", apply = "spacelift" }
     }
   }
+  general_account  = jsondecode(file("${path.module}/../aws/accounts.json"))["GENERAL"]
   tools_account    = jsondecode(file("${path.module}/../aws/accounts.json"))["TOOLS"]
   security_account = jsondecode(file("${path.module}/../aws/accounts.json"))["SECURITY"]
   site_account     = jsondecode(file("${path.module}/../aws/accounts.json"))["PRODUCTION"]
@@ -295,4 +296,34 @@ resource "spacelift_aws_integration_attachment" "tools_apply" {
   write          = true
 
   depends_on = [spacelift_aws_integration_attachment.accounts["tools"]]
+}
+
+resource "spacelift_aws_integration" "general" {
+  for_each = toset(["plan", "apply"])
+
+  name                           = "oconnordev-general-${each.key}"
+  role_arn                       = "arn:aws:iam::${local.general_account}:role/${each.key == "plan" ? "spacelift-general-plan" : "spacelift"}"
+  space_id                       = spacelift_space.oconnordev.id
+  generate_credentials_in_worker = false
+  autoattach_enabled             = false
+}
+
+data "spacelift_aws_integration_attachment_external_id" "general_phase" {
+  for_each = spacelift_aws_integration.general
+
+  integration_id = each.value.id
+  stack_id       = spacelift_stack.accounts["general"].id
+  read           = each.key == "plan"
+  write          = each.key == "apply"
+}
+
+resource "spacelift_environment_variable" "general_trust" {
+  stack_id   = spacelift_stack.accounts["general"].id
+  name       = "TF_VAR_general_trust"
+  write_only = false
+  value = jsonencode({
+    account_id        = data.spacelift_account.current.aws_account_id
+    read_external_id  = data.spacelift_aws_integration_attachment_external_id.general_phase["plan"].external_id
+    write_external_id = data.spacelift_aws_integration_attachment_external_id.general_phase["apply"].external_id
+  })
 }
