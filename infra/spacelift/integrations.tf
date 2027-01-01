@@ -39,10 +39,10 @@ resource "spacelift_environment_variable" "general_spacelift_account_id" {
 resource "spacelift_aws_integration_attachment" "accounts" {
   for_each = local.managed_stacks
 
-  integration_id = contains(keys(local.phase_stacks), each.key) ? local.phase_stacks[each.key].planner : spacelift_aws_integration.oconnordev.id
+  integration_id = local.phase_stacks[each.key].planner
   stack_id       = spacelift_stack.accounts[each.key].id
   read           = true
-  write          = !contains(keys(local.phase_stacks), each.key)
+  write          = false
 }
 
 locals {
@@ -70,6 +70,12 @@ locals {
       label   = "SECURITY"
       planner = spacelift_aws_integration.security["plan"].id
       roles   = { plan = "spacelift-security-plan", apply = "spacelift" }
+    }
+    general = {
+      account = local.general_account
+      label   = "GENERAL"
+      planner = spacelift_aws_integration.general["plan"].id
+      roles   = { plan = "spacelift-general-plan", apply = "spacelift" }
     }
     tools = {
       account = local.tools_account
@@ -326,4 +332,15 @@ resource "spacelift_environment_variable" "general_trust" {
     read_external_id  = data.spacelift_aws_integration_attachment_external_id.general_phase["plan"].external_id
     write_external_id = data.spacelift_aws_integration_attachment_external_id.general_phase["apply"].external_id
   })
+}
+
+resource "spacelift_aws_integration_attachment" "general_apply" {
+  count = var.enable_general_apply ? 1 : 0
+
+  integration_id = spacelift_aws_integration.general["apply"].id
+  stack_id       = spacelift_stack.accounts["general"].id
+  read           = false
+  write          = true
+
+  depends_on = [spacelift_aws_integration_attachment.accounts["general"]]
 }

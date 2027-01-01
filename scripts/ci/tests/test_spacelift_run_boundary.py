@@ -57,10 +57,30 @@ class RunBoundaryTests(unittest.TestCase):
                 self.assertNotRegex(path.read_text(), r"\ballow_fork\b", str(path))
 
     def test_split_stacks_use_phase_credentials_directly(self):
-        for root in ("drumrollworld", "oconnordev", "production", "security", "tools"):
-            target = root.upper() if root in ("security", "tools") else "PRODUCTION"
+        for root in (
+            "drumrollworld",
+            "oconnordev",
+            "production",
+            "security",
+            "tools",
+            "general",
+        ):
+            target = (
+                root.upper()
+                if root in ("security", "tools", "general")
+                else "PRODUCTION"
+            )
             provider = (ROOT.parent / f"aws/{root}/providers.tf").read_text()
             self.assertNotIn("assume_role", provider)
+            if root == "general":
+                self.assertIn(
+                    "allowed_account_ids = [local.general_account_id]", provider
+                )
+                self.assertRegex(
+                    (ROOT.parent / "aws/general/cost-export.tf").read_text(),
+                    r'general_account_id\s*=\s*local.accounts\["GENERAL"\]',
+                )
+                continue
             self.assertRegex(
                 provider,
                 rf'allowed_account_ids\s*=\s*\[local.accounts\["{target}"\]\]',
@@ -76,19 +96,24 @@ class RunBoundaryTests(unittest.TestCase):
             ("production", "drumrollworld"),
             ("security", "production"),
             ("tools", "security"),
+            ("general", "tools"),
         ):
             for phase in ("plan", "apply"):
                 self.check_identity(match[1], slug, other, phase)
 
     def check_identity(self, template, slug, other, phase):
         def expected_role(name, stage):
-            if name in ("production", "security", "tools") and stage == "apply":
+            if (
+                name in ("production", "security", "tools", "general")
+                and stage == "apply"
+            ):
                 return "spacelift"
             return f"spacelift-{name}-{stage}"
 
         target = {
             "security": "482921124454",
             "tools": "421680664125",
+            "general": "905418422177",
         }.get(slug, "767397796791")
         hook = (
             template.replace("${phase}", phase)
@@ -107,8 +132,8 @@ class RunBoundaryTests(unittest.TestCase):
                 expected_role(slug, phase),
                 False,
             ),
-            ("905418422177", "spacelift", False),
-            ("905418422177", expected_role(slug, phase), False),
+            ("905418422177", "spacelift", slug == "general" and phase == "apply"),
+            ("905418422177", expected_role(slug, phase), slug == "general"),
             ("", "", False),
         ):
             with self.subTest(slug=slug, phase=phase, account=account, role=role):
