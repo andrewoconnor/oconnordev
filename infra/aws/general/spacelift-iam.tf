@@ -18,6 +18,38 @@ variable "spacelift_external_ids" {
   nullable    = false
 }
 
+variable "general_trust" {
+  type = object({
+    account_id        = string
+    read_external_id  = string
+    write_external_id = string
+  })
+  nullable = false
+
+  validation {
+    condition = try(
+      var.general_trust.account_id == "324880187172" &&
+      regex("^andrewoconnor@([0-9A-HJKMNP-TV-Z]{26})@oconnordev-general@read$", var.general_trust.read_external_id)[0] !=
+      regex("^andrewoconnor@([0-9A-HJKMNP-TV-Z]{26})@oconnordev-general@write$", var.general_trust.write_external_id)[0],
+      false
+    )
+    error_message = "Require distinct GENERAL read and write integrations from the Spacelift service account."
+  }
+}
+
+resource "aws_iam_role" "general_plan" {
+  name = "spacelift-general-plan"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { AWS = "arn:aws:iam::${var.general_trust.account_id}:root" }
+      Action    = "sts:AssumeRole"
+      Condition = { StringEquals = { "sts:ExternalId" = var.general_trust.read_external_id } }
+    }]
+  })
+}
+
 resource "aws_iam_role" "spacelift" {
   name = local.spacelift_iam_role_name
   assume_role_policy = jsonencode({
@@ -26,7 +58,7 @@ resource "aws_iam_role" "spacelift" {
       Effect    = "Allow"
       Principal = { AWS = "arn:aws:iam::${var.spacelift_account_id}:root" }
       Action    = "sts:AssumeRole"
-      Condition = { StringEquals = { "sts:ExternalId" = var.spacelift_external_ids } }
+      Condition = { StringEquals = { "sts:ExternalId" = concat(var.spacelift_external_ids, [var.general_trust.write_external_id]) } }
     }]
   })
 
@@ -35,11 +67,13 @@ resource "aws_iam_role" "spacelift" {
       condition = (
         var.spacelift_account_id == "324880187172" &&
         can(regex("^[0-9A-HJKMNP-TV-Z]{26}$", var.spacelift_integration_id)) &&
+        !startswith(var.general_trust.read_external_id, "andrewoconnor@${var.spacelift_integration_id}@") &&
+        !startswith(var.general_trust.write_external_id, "andrewoconnor@${var.spacelift_integration_id}@") &&
         var.spacelift_external_ids == tolist([
           "andrewoconnor@${var.spacelift_integration_id}@oconnordev-general@write"
         ])
       )
-      error_message = "Require only the GENERAL read/write attachment ID from the expected Spacelift account and integration."
+      error_message = "Require the exact combined GENERAL attachment and two independent phase integrations."
     }
   }
 }
