@@ -1,6 +1,11 @@
 mock_provider "aws" {}
 
 variables {
+  general_trust = {
+    account_id        = "324880187172"
+    read_external_id  = "andrewoconnor@01BBBBBBBBBBBBBBBBBBBBBBBB@oconnordev-general@read"
+    write_external_id = "andrewoconnor@01CCCCCCCCCCCCCCCCCCCCCCCC@oconnordev-general@write"
+  }
   spacelift_account_id     = "324880187172"
   spacelift_integration_id = "01AAAAAAAAAAAAAAAAAAAAAAAA"
   spacelift_external_ids = [
@@ -20,9 +25,9 @@ run "shared_role_trust" {
       Effect    = "Allow"
       Action    = "sts:AssumeRole"
       Principal = { AWS = "arn:aws:iam::324880187172:root" }
-      Condition = { StringEquals = { "sts:ExternalId" = [for id in var.spacelift_external_ids : id] } }
+      Condition = { StringEquals = { "sts:ExternalId" = [one(var.spacelift_external_ids), var.general_trust.write_external_id] } }
     }]
-    error_message = "Trust only the Spacelift principal and the exact GENERAL attachment ID."
+    error_message = "Trust only the combined and dedicated GENERAL writer IDs."
   }
 }
 
