@@ -87,29 +87,6 @@ run "aws_stacks_use_read_only_planners" {
   }
 }
 
-run "general_combined_trust_input" {
-  command = apply
-
-  override_resource {
-    target = spacelift_aws_integration.oconnordev
-    values = { id = "shared" }
-  }
-
-  assert {
-    condition = (
-      data.spacelift_aws_integration_attachment_external_id.general.stack_id == spacelift_stack.accounts["general"].id &&
-      data.spacelift_aws_integration_attachment_external_id.general.integration_id == "shared" &&
-      data.spacelift_aws_integration_attachment_external_id.general.read && data.spacelift_aws_integration_attachment_external_id.general.write &&
-      spacelift_environment_variable.general_spacelift_external_ids.stack_id == spacelift_stack.accounts["general"].id &&
-      spacelift_environment_variable.general_spacelift_external_ids.name == "TF_VAR_spacelift_external_ids" &&
-      jsondecode(spacelift_environment_variable.general_spacelift_external_ids.value) == [
-        data.spacelift_aws_integration_attachment_external_id.general.external_id
-      ]
-    )
-    error_message = "Preserve the exact combined ID for GENERAL recovery."
-  }
-}
-
 run "drumroll_phase_credentials" {
   command = apply
 
@@ -133,10 +110,6 @@ run "drumroll_phase_credentials" {
     target = spacelift_aws_integration.drumroll_apply
     values = { id = "writer" }
   }
-  override_resource {
-    target = spacelift_aws_integration.oconnordev
-    values = { id = "shared" }
-  }
 
   assert {
     condition = (
@@ -157,7 +130,7 @@ run "drumroll_phase_credentials" {
       !data.spacelift_aws_integration_attachment_external_id.drumroll["read"].write &&
       !data.spacelift_aws_integration_attachment_external_id.drumroll["write"].read &&
       data.spacelift_aws_integration_attachment_external_id.drumroll["write"].write &&
-      alltrue([for attachment in spacelift_aws_integration_attachment.accounts : attachment.integration_id != "shared"])
+      alltrue([for key, attachment in spacelift_aws_integration_attachment.accounts : attachment.integration_id != "planner" if key != "drumrollworld"])
     )
     error_message = "Use dedicated, mutually exclusive Drumroll attachments only on the site stack."
   }

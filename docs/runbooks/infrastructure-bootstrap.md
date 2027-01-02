@@ -12,9 +12,9 @@ The guard also rejects `TASK`, `TESTING`, `PARSE` and `DESTROY`, even on `master
 
 ### GENERAL, TOOLS and SECURITY credentials
 
-GENERAL requires tracked `master` runs. Planning uses `spacelift-general-plan`. It can read organization accounts, the managed Identity Center user and group, budget subscribers, cost-export configuration and bucket object names. It cannot assume roles or download objects. The administrator trusts the dedicated write ID and the combined recovery ID. The combined integration is unattached.
+GENERAL requires tracked `master` runs. Planning uses `spacelift-general-plan`. It can read organization accounts, the managed Identity Center user and group, budget subscribers, cost-export configuration and bucket object names. It cannot assume roles or download objects. The GENERAL administrator trusts only the dedicated write ID.
 
-Keep `TF_VAR_enable_general_apply` unset on `oconnordev` until a fresh tracked GENERAL run reports `Verified GENERAL plan identity` and no changes. Set it to `true` and apply the controller to attach the writer. Discard stale runs and verify `Verified GENERAL apply identity` on a fresh manually approved tracked run.
+Keep `TF_VAR_enable_general_apply=true` on `oconnordev` for writes. After credential changes, discard stale runs and verify `Verified GENERAL plan identity` and `Verified GENERAL apply identity` on a fresh tracked run.
 
 TOOLS uses direct credentials and checks the account and role before each phase. Only the plan integration can assume `spacelift-tools-plan`. Only the apply integration can assume the TOOLS `spacelift` role. Applies require manual approval on tracked `master`. The planner can read Lambda deployment packages and configuration, Cognito user attributes, IAM policies and AgentCore metadata. It has no grants for SSM, secret values, Cognito app client descriptions, direct KMS decryption, invocation or role assumption.
 
@@ -24,7 +24,7 @@ SECURITY uses direct credentials and checks its account and phase role before pl
 
 Keep `TF_VAR_enable_security_apply=true` on `oconnordev` for writes. After credential changes, discard stale runs and verify `Verified SECURITY plan identity` and `Verified SECURITY apply identity` on a fresh tracked run.
 
-Before changing trust, confirm independent administrator access to GENERAL and TOOLS. Apply `oconnordev` first and compare `TF_VAR_general_trust` and `TF_VAR_spacelift_external_ids` on `oconnordev-general` with the native phase and recovery IDs. Review fresh tracked plans before approving trust updates. Verify new sessions after each change. If locked out, use independent administrator access to restore the verified native trust and reconcile the configuration.
+Before changing trust, confirm independent administrator access to GENERAL and TOOLS. Compare `TF_VAR_general_trust` on `oconnordev-general` with the native read and write IDs. Review fresh tracked plans before approving trust updates. Verify new sessions after each change. If locked out, use independent administrator access to restore the verified native trust and reconcile the configuration.
 
 ### PRODUCTION phase credentials
 

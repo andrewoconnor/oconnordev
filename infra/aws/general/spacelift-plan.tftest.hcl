@@ -10,11 +10,6 @@ variables {
     read_external_id  = "andrewoconnor@01BBBBBBBBBBBBBBBBBBBBBBBB@oconnordev-general@read"
     write_external_id = "andrewoconnor@01CCCCCCCCCCCCCCCCCCCCCCCC@oconnordev-general@write"
   }
-  spacelift_account_id     = "324880187172"
-  spacelift_integration_id = "01AAAAAAAAAAAAAAAAAAAAAAAA"
-  spacelift_external_ids = [
-    "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-general@write"
-  ]
 }
 
 run "reject_wrong_stack" {
@@ -89,7 +84,7 @@ run "reject_wrong_account" {
   expect_failures = [var.general_trust]
 }
 
-run "reject_combined_writer" {
+run "reject_wrong_writer_stack" {
   command = plan
 
   plan_options {
@@ -100,11 +95,11 @@ run "reject_combined_writer" {
     general_trust = {
       account_id        = "324880187172"
       read_external_id  = "andrewoconnor@01BBBBBBBBBBBBBBBBBBBBBBBB@oconnordev-general@read"
-      write_external_id = "andrewoconnor@01AAAAAAAAAAAAAAAAAAAAAAAA@oconnordev-general@write"
+      write_external_id = "andrewoconnor@01CCCCCCCCCCCCCCCCCCCCCCCC@oconnordev-tools@write"
     }
   }
 
-  expect_failures = [aws_iam_role.spacelift]
+  expect_failures = [var.general_trust]
 }
 
 run "reject_wildcard_reader" {
