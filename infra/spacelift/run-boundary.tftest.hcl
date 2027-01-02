@@ -23,7 +23,7 @@ run "privileged_stacks_require_tracked_master" {
           spacelift_stack.oconnordev,
           spacelift_stack.github_repository_config[0],
         ],
-        [for key, stack in spacelift_stack.accounts : stack if !contains(["drumrollworld", "oconnordev", "production", "security", "tools"], key)]
+        [for key, stack in spacelift_stack.accounts : stack if !contains(["drumrollworld", "oconnordev", "production", "security", "tools", "general"], key)]
         ) : (
         stack.branch == "master" && !stack.autodeploy && !stack.allow_run_promotion &&
         contains(stack.labels, "feature:ignore_runtime_config") && stack.before_init == tolist([chomp(local.trusted_init)])
@@ -55,7 +55,7 @@ run "aws_previews_keep_tracked_applies" {
 
   assert {
     condition = alltrue([
-      for key in ["drumrollworld", "oconnordev", "production", "security", "tools"] : (
+      for key in ["drumrollworld", "oconnordev", "production", "security", "tools", "general"] : (
         spacelift_stack.accounts[key].branch == "master" &&
         !spacelift_stack.accounts[key].autodeploy &&
         !spacelift_stack.accounts[key].allow_run_promotion &&
@@ -66,7 +66,7 @@ run "aws_previews_keep_tracked_applies" {
         spacelift_stack.accounts[key].before_apply == tolist([chomp(local.trusted_init), chomp(local.phase_identity[key].apply)])
       )
     ])
-    error_message = "Both sites, PRODUCTION, SECURITY and TOOLS must preview with private state and a verified reader, and require tracked master and the writer before apply."
+    error_message = "Both sites, PRODUCTION, SECURITY, TOOLS and GENERAL must preview with private state and a verified reader, and require tracked master and the writer before apply."
   }
 }
 
@@ -470,7 +470,7 @@ run "general_phase_credentials" {
       spacelift_aws_integration_attachment.general_apply[0].stack_id == spacelift_stack.accounts["general"].id &&
       !spacelift_aws_integration_attachment.general_apply[0].read && spacelift_aws_integration_attachment.general_apply[0].write &&
       !spacelift_stack.accounts["general"].terraform_external_state_access &&
-      spacelift_stack.accounts["general"].before_init == tolist([chomp(local.trusted_init)]) &&
+      spacelift_stack.accounts["general"].before_init == tolist([chomp(local.preview_init["general"])]) &&
       length(spacelift_stack.accounts["general"].before_plan) == 1 &&
       strcontains(spacelift_stack.accounts["general"].before_plan[0], "arn:aws:sts::905418422177:assumed-role/spacelift-general-plan/?*") &&
       length(spacelift_stack.accounts["general"].before_apply) == 2 &&

@@ -12,7 +12,7 @@ The guard also rejects `TASK`, `TESTING`, `PARSE` and `DESTROY`, even on `master
 
 ### GENERAL, TOOLS and SECURITY credentials
 
-GENERAL requires tracked `master` runs. Planning uses `spacelift-general-plan`. It can read organization accounts, the managed Identity Center user and group, budget subscribers, cost-export configuration and bucket object names. It cannot assume roles or download objects. The GENERAL administrator trusts only the dedicated write ID.
+GENERAL applies require manual approval on tracked `master`. Planning uses `spacelift-general-plan`. It can read organization accounts, the managed Identity Center user and group, budget subscribers, cost-export configuration and bucket object names. It cannot assume roles or download objects. The GENERAL administrator trusts only the dedicated write ID.
 
 Keep `TF_VAR_enable_general_apply=true` on `oconnordev` for writes. After credential changes, discard stale runs and verify `Verified GENERAL plan identity` and `Verified GENERAL apply identity` on a fresh tracked run.
 
@@ -34,7 +34,7 @@ Keep `TF_VAR_enable_production_apply=true` on `oconnordev` for writes. To suspen
 
 ### Branch previews and credentials
 
-Only `drumrollworld`, `oconnordev-resume`, `oconnordev-production`, `oconnordev-security`, `oconnordev-tools` and `oconnordev-gcp-google-auth` also accept `PROPOSED` runs with a nonempty branch other than `master`. A same-repository push can start a preview before a PR opens. Preview code can read the stack's state, dependency inputs and temporary planning credentials. Keep secrets, Spacelift role bindings and external state access off all preview stacks.
+Only `drumrollworld`, `oconnordev-resume`, `oconnordev-production`, `oconnordev-security`, `oconnordev-tools`, `oconnordev-general` and `oconnordev-gcp-google-auth` also accept `PROPOSED` runs with a nonempty branch other than `master`. A same-repository push can start a preview before a PR opens. Preview code can read the stack's state, dependency inputs and temporary planning credentials. Keep secrets, Spacelift role bindings and external state access off all preview stacks.
 
 Google Auth uses the same native service account for both phases. Keep its [Google IAM grants](gcp-google-auth-discovery.md) read-only: previews can read project IAM membership, federation configuration and service account metadata. Applies require tracked `master` and manual approval. Before expanding access or activating federated credentials, restore `local.trusted_init` for `before_init` in `infra/spacelift/gcp-google-auth.tf` and discard stale runs.
 
